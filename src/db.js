@@ -283,7 +283,8 @@ export function getFullState(db = getDb()) {
         secondaryCharts: getSecondaryCharts(db),
         benchmarks: getBenchmarks(db),
         benchmarkScores: getBenchmarkScores(db),
-        benchmarkTimeline: cfg.benchmarkTimeline || null
+        benchmarkTimeline: cfg.benchmarkTimeline || null,
+        liveLlm: cfg.liveLlm || null
     };
 }
 

@@ -4,6 +4,7 @@
 let TIERS = [], companies = [], PRIVATE_TIERS = [], privateCompanies = [], COUNTRIES = [];
 let currentCountry = "ALL";
 let MODEL_CATEGORIES = [], modelsData = [], PRODUCT_CATEGORIES = [], productsData = [];
+let liveLlm = null;
 let SECONDARY_CHARTS = {};
 let BENCHMARKS = [], benchmarkScores = [], BENCHMARK_TIMELINE = null;
 let benchTimelineChart = null;
@@ -152,7 +153,7 @@ function openModal(company) {
     }
     document.getElementById("companyModal").classList.add("active");
 }
-function closeModal() { document.getElementById("companyModal").classList.remove("active"); if (capChartInstance) capChartInstance.destroy(); if (priceChartInstance) priceChartInstance.destroy(); currentCompany = null; }
+function closeModal() { document.getElementById("companyModal").classList.remove("active"); if (capChartInstance) capChartInstance.destroy(); if (priceChartInstance) priceChartInstance.destroy(); destroyDetailChart(); currentCompany = null; }
 
 function getPrivateTierById(pid) { return PRIVATE_TIERS.find(t => t.id === pid); }
 
@@ -194,6 +195,208 @@ function openPrivateModal(company) {
     document.getElementById("companyModal").classList.add("active");
 }
 
+// ----------------------------- Modal chi tiết Model / Ứng dụng -----------------------------
+let detailChartInstance = null;
+
+function destroyDetailChart() {
+    if (detailChartInstance) { detailChartInstance.destroy(); detailChartInstance = null; }
+}
+
+function renderDetailChart(cfg) {
+    destroyDetailChart();
+    const el = document.getElementById("detailChart");
+    if (!el) return;
+    detailChartInstance = new Chart(el.getContext("2d"), cfg);
+}
+
+// Map nhà phát triển → dòng thời gian AA Index (nếu có) để vẽ lịch sử tăng trưởng thật.
+const MODEL_ORG_SERIES = [
+    { match: ["Anthropic"], name: "Anthropic · Claude" },
+    { match: ["OpenAI"], name: "OpenAI · GPT" },
+    { match: ["Google"], name: "Google · Gemini" },
+    { match: ["xAI"], name: "xAI · Grok" },
+    { match: ["DeepSeek"], name: "DeepSeek 🇨🇳" },
+    { match: ["Moonshot"], name: "Moonshot · Kimi 🇨🇳" },
+    { match: ["Alibaba"], name: "Alibaba · Qwen 🇨🇳" }
+];
+
+function findModelTimeline(m) {
+    if (!BENCHMARK_TIMELINE || !BENCHMARK_TIMELINE.series) return null;
+    const hit = MODEL_ORG_SERIES.find(s => s.match.some(k => (m.org || "").includes(k)));
+    if (!hit) return null;
+    return BENCHMARK_TIMELINE.series.find(se => se.name === hit.name) || null;
+}
+
+function modelBenchmarkRows(m) {
+    return benchmarkScores
+        .filter(s => s.model === m.name)
+        .map(s => ({ ...s, meta: BENCHMARKS.find(b => b.id === s.bench) }))
+        .filter(s => s.meta)
+        .sort((a, b) => a.meta.label.localeCompare(b.meta.label));
+}
+
+function modelAppearances(m) {
+    return modelsData
+        .filter(x => x.name === m.name)
+        .map(x => ({ cat: MODEL_CATEGORIES.find(c => c.id === x.cat), rank: x.rank }))
+        .filter(x => x.cat);
+}
+
+// Đường cong tăng trưởng minh họa (logistic), chuẩn hóa 0–100, tất định theo tên.
+const TREND_POINTS = ["2023 Q1", "2023 Q3", "2024 Q1", "2024 Q3", "2025 Q1", "2025 Q3", "2026 Q1", "2026 Q2"];
+function seedFromString(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return h;
+}
+function illustrativeTrend(seedKey, finalLevel) {
+    const n = TREND_POINTS.length;
+    const seed = seedFromString(seedKey);
+    const mid = 0.42 + (seed % 28) / 100;
+    const k = 7 + (seed % 5);
+    const arr = [];
+    for (let i = 0; i < n; i++) {
+        const x = i / (n - 1);
+        const logistic = 1 / (1 + Math.exp(-k * (x - mid)));
+        arr.push(Math.round(finalLevel * logistic));
+    }
+    arr[n - 1] = Math.round(finalLevel);
+    return arr;
+}
+
+function detailDeltaBadge(score, prev, prevName) {
+    if (prev == null) return "";
+    const d = +(score - prev).toFixed(1);
+    return `<span class="bench-delta${d > 0 ? "" : " flat"}">▲ +${d} vs ${prevName || "đời trước"}</span>`;
+}
+
+function openModelModal(m) {
+    currentCompany = null;
+    if (capChartInstance) { capChartInstance.destroy(); capChartInstance = null; }
+    if (priceChartInstance) { priceChartInstance.destroy(); priceChartInstance = null; }
+    destroyDetailChart();
+
+    const cat = MODEL_CATEGORIES.find(c => c.id === m.cat);
+    const color = cat ? cat.color : "#6366f1";
+    const benchRows = modelBenchmarkRows(m);
+    const appearances = modelAppearances(m);
+    const bestRank = Math.min(...appearances.map(a => a.rank), m.rank);
+    const series = findModelTimeline(m);
+    const openBadge = m.open
+        ? `<span class="modal-tier-badge" style="background:#10b98120;color:#10b981">OPEN · mã nguồn mở</span>`
+        : `<span class="modal-tier-badge" style="background:rgba(148,163,184,0.18);color:var(--text-muted)">Đóng (proprietary)</span>`;
+
+    const benchTable = benchRows.length ? `<div class="biz-report">
+        <div class="biz-title" style="color:${color}">📊 Thành tích trên benchmark (kèm cải tiến so với đời trước)</div>
+        ${benchRows.map(s => `<div class="biz-item" style="border-left-color:${s.meta.color}">
+            <span class="biz-label">${s.meta.label} · hạng ${s.rank === 1 ? "🥇" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : "#" + s.rank}</span>
+            <span class="biz-text"><b style="color:${s.meta.color}">${s.score}${s.meta.unit === "%" ? "%" : " " + s.meta.unit}</b> ${detailDeltaBadge(s.score, s.prev, s.prevName)}</span>
+        </div>`).join("")}
+    </div>` : "";
+
+    const appearChips = appearances.length ? `<div style="margin-top:6px;"><div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;">🏆 Xếp hạng theo lĩnh vực:</div><div class="peer-list">${appearances.map(a => `<span class="peer-item" style="cursor:default;background:${a.cat.color}1a;color:${a.cat.color}">${a.cat.label} · #${a.rank}</span>`).join("")}</div></div>` : "";
+
+    const chartTitle = series ? "📈 Lịch sử tăng trưởng · AA Intelligence Index" : "📈 Xu hướng phổ biến (minh họa, chuẩn hóa)";
+    const chartNote = series
+        ? `<span style="font-size:0.65rem;color:var(--text-dim)">Điểm trí tuệ tổng hợp của dòng ${m.org} qua các quý (Artificial Analysis).</span>`
+        : `<span style="font-size:0.65rem;color:var(--text-dim)">Đường cong minh họa độ phổ biến tương đối — chưa có chuỗi điểm benchmark theo thời gian cho model này.</span>`;
+
+    const peers = modelsData.filter(x => x.cat === m.cat && x.name !== m.name).sort((a, b) => a.rank - b.rank).slice(0, 6);
+
+    document.getElementById("modalBody").innerHTML = `
+        <div class="modal-header">
+            <div class="modal-ticker" style="color:${color}">${m.flag} ${m.name}</div>
+            <div class="modal-name">${m.org}</div>
+            ${cat ? `<div class="modal-tier-badge" style="background:${color}20;color:${color}">${cat.label}</div>` : ""}
+            ${openBadge}
+        </div>
+        <div class="modal-stats">
+            <div class="modal-stat-item"><div class="modal-stat-label">Hạng cao nhất</div><div class="modal-stat-value" style="color:${color}">#${bestRank}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Chỉ số nổi bật</div><div class="modal-stat-value" style="font-size:0.95rem;">${m.metric}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Số benchmark có mặt</div><div class="modal-stat-value">${benchRows.length || "—"}</div></div>
+        </div>
+        <div class="modal-note" style="border-left-color:${color}"><strong>📌 ${m.note}</strong><br><span style="font-size:0.7rem;">🤖 Model AI · dữ liệu tham khảo 6/2026 (Artificial Analysis, LMArena, SWE-bench…)</span></div>
+        ${appearChips}
+        <div class="modal-chart-row">
+            <div class="chart-container"><div class="chart-header"><h4>${chartTitle}</h4></div><div class="modal-chart"><canvas id="detailChart"></canvas></div>${chartNote}</div>
+        </div>
+        ${benchTable}
+        ${peers.length ? `<div><div style="font-size:0.7rem; color:var(--text-muted);">🔗 Cùng lĩnh vực (click để xem):</div><div class="peer-list" id="peerList"></div></div>` : ""}
+    `;
+
+    if (series) {
+        renderDetailChart({
+            type: "line",
+            data: { labels: BENCHMARK_TIMELINE.points, datasets: [{ label: "AA Index", data: series.data, borderColor: series.color || color, backgroundColor: (series.color || color) + "22", fill: true, tension: 0.25, spanGaps: true, pointRadius: 3 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `AA Index: ${ctx.raw}` } } }, scales: { y: { ticks: { color: "#94a3b8" } }, x: { ticks: { color: "#94a3b8", font: { size: 9 } } } } }
+        });
+    } else {
+        const finalLevel = Math.max(35, 100 - bestRank * 9);
+        renderDetailChart({
+            type: "line",
+            data: { labels: TREND_POINTS, datasets: [{ label: "Phổ biến", data: illustrativeTrend(m.name, finalLevel), borderColor: color, backgroundColor: color + "22", fill: true, tension: 0.3, pointRadius: 3 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Chỉ số phổ biến (minh họa): ${ctx.raw}/100` } } }, scales: { y: { min: 0, max: 100, ticks: { color: "#94a3b8" } }, x: { ticks: { color: "#94a3b8", font: { size: 9 } } } } }
+        });
+    }
+
+    if (peers.length) {
+        const peerDiv = document.getElementById("peerList");
+        peerDiv.innerHTML = peers.map(p => `<span class="peer-item" data-mname="${p.name.replace(/"/g, "&quot;")}">${p.flag} ${p.name}</span>`).join("");
+        peerDiv.querySelectorAll(".peer-item").forEach(el => el.addEventListener("click", (e) => { e.stopPropagation(); const peer = modelsData.find(x => x.name === el.getAttribute("data-mname") && x.cat === m.cat) || modelsData.find(x => x.name === el.getAttribute("data-mname")); if (peer) openModelModal(peer); }));
+    }
+    document.getElementById("companyModal").classList.add("active");
+}
+
+function openProductModal(p) {
+    currentCompany = null;
+    if (capChartInstance) { capChartInstance.destroy(); capChartInstance = null; }
+    if (priceChartInstance) { priceChartInstance.destroy(); priceChartInstance = null; }
+    destroyDetailChart();
+
+    const cat = PRODUCT_CATEGORIES.find(c => c.id === p.cat);
+    const color = cat ? cat.color : "#f59e0b";
+    const peers = productsData.filter(x => x.cat === p.cat && x.name !== p.name).sort((a, b) => a.rank - b.rank).slice(0, 6);
+    const finalLevel = Math.max(35, 100 - p.rank * 8);
+
+    document.getElementById("modalBody").innerHTML = `
+        <div class="modal-header">
+            <div class="modal-ticker" style="color:${color}">${p.flag} ${p.name}</div>
+            <div class="modal-name">${p.org}</div>
+            ${cat ? `<div class="modal-tier-badge" style="background:${color}20;color:${color}">${cat.label}</div>` : ""}
+            <div class="modal-tier-badge" style="background:rgba(99,102,241,0.15);color:#a5b4fc">Hạng #${p.rank}</div>
+        </div>
+        <div class="modal-stats">
+            <div class="modal-stat-item"><div class="modal-stat-label">Hạng trong lĩnh vực</div><div class="modal-stat-value" style="color:${color}">#${p.rank}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Quy mô / chỉ số</div><div class="modal-stat-value" style="font-size:0.95rem;">${p.metric}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Nhà phát triển</div><div class="modal-stat-value" style="font-size:0.9rem;">${p.org}</div></div>
+        </div>
+        <div class="modal-note" style="border-left-color:${color}"><strong>📌 ${p.note}</strong><br><span style="font-size:0.7rem;">🚀 Ứng dụng AI · dữ liệu tham khảo 6/2026 (Similarweb, Appfigures, DataReportal…)</span></div>
+        <div class="biz-report">
+            <div class="biz-title" style="color:${color}">🏢 Hồ sơ ứng dụng</div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">🧩 Lĩnh vực</span><span class="biz-text">${cat ? cat.label : p.cat} · ${cat ? cat.src : ""}</span></div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">📊 Quy mô / chỉ số</span><span class="biz-text">${p.metric}</span></div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">🌍 Khu vực</span><span class="biz-text">${getCountryLabel(flagToRegion(p.flag)) || p.flag}</span></div>
+        </div>
+        <div class="modal-chart-row">
+            <div class="chart-container"><div class="chart-header"><h4>📈 Xu hướng phổ biến (minh họa, chuẩn hóa)</h4></div><div class="modal-chart"><canvas id="detailChart"></canvas></div><span style="font-size:0.65rem;color:var(--text-dim)">Đường cong minh họa đà tăng độ phổ biến tương đối 2023→2026 (chuẩn hóa 0–100), không phải số người dùng tuyệt đối.</span></div>
+        </div>
+        ${peers.length ? `<div><div style="font-size:0.7rem; color:var(--text-muted);">🔗 Cùng lĩnh vực (click để xem):</div><div class="peer-list" id="peerList"></div></div>` : ""}
+    `;
+
+    renderDetailChart({
+        type: "line",
+        data: { labels: TREND_POINTS, datasets: [{ label: "Phổ biến", data: illustrativeTrend(p.name, finalLevel), borderColor: color, backgroundColor: color + "22", fill: true, tension: 0.3, pointRadius: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Chỉ số phổ biến (minh họa): ${ctx.raw}/100` } } }, scales: { y: { min: 0, max: 100, ticks: { color: "#94a3b8" } }, x: { ticks: { color: "#94a3b8", font: { size: 9 } } } } }
+    });
+
+    if (peers.length) {
+        const peerDiv = document.getElementById("peerList");
+        peerDiv.innerHTML = peers.map(x => `<span class="peer-item" data-pname="${x.name.replace(/"/g, "&quot;")}">${x.flag} ${x.name}</span>`).join("");
+        peerDiv.querySelectorAll(".peer-item").forEach(el => el.addEventListener("click", (e) => { e.stopPropagation(); const peer = productsData.find(x => x.name === el.getAttribute("data-pname") && x.cat === p.cat); if (peer) openProductModal(peer); }));
+    }
+    document.getElementById("companyModal").classList.add("active");
+}
+
 // ----------------------------- Render tabs -----------------------------
 function renderGrid(filterTier, sortBy) {
     let filtered = filterListed(filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier));
@@ -221,6 +424,200 @@ function renderGrid(filterTier, sortBy) {
     document.getElementById("mainContent").innerHTML = html;
     document.querySelectorAll(".company-card").forEach(card => card.addEventListener("click", () => { const tk = card.getAttribute("data-tk"); const co = companies.find(c => c.tk === tk); if (co) openModal(co); }));
 }
+
+function mmTrunc(str, n) {
+    str = String(str);
+    return str.length > n ? str.slice(0, n - 1) + "…" : str;
+}
+
+function mmShortTier(label) {
+    return label.replace(/^[^—]*—\s*/, "").replace(/\s*\(.*\)$/, "");
+}
+
+function mmEscape(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Ánh xạ tầng unicorn (P-tầng) về 6 tầng cung ứng của khối niêm yết.
+const PTIER_TO_TIER = { 1: 4, 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
+
+// Tọa độ cột của sơ đồ mindmap (viewBox 0 0 920 H).
+const MM = {
+    rootX: 14, rootW: 170,
+    trunkX: 232, trunkW: 152,
+    tierX: 432, tierW: 218,
+    leafX: 700, leafW: 206,
+    rowH: 26, tierGap: 14, trunkGap: 34, pad: 24, vw: 920
+};
+
+function mmEdge(x1, y1, x2, y2, color) {
+    const mx = (x1 + x2) / 2;
+    return `<path class="mm-edge" d="M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" stroke="${color}"/>`;
+}
+
+function mmNode(x, y, w, label, opts) {
+    const h = 24, ry = y - h / 2;
+    const attr = opts.attr || "";
+    return `<g class="mm-node ${opts.cls || ""}" ${attr}>
+        <title>${mmEscape(opts.title || label)}</title>
+        <rect x="${x}" y="${ry}" width="${w}" height="${h}" rx="8" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="${opts.sw || 1}"/>
+        <text x="${x + 11}" y="${y + 4}" fill="${opts.textFill}" ${opts.bold ? 'font-weight="800"' : ''}>${mmEscape(label)}</text>
+    </g>`;
+}
+
+function bindEcoClicks() {
+    document.querySelectorAll(".mm-node[data-tk]").forEach(n => n.addEventListener("click", () => {
+        const co = companies.find(c => c.tk === n.getAttribute("data-tk"));
+        if (co) openModal(co);
+    }));
+    document.querySelectorAll(".mm-node[data-pname]").forEach(n => n.addEventListener("click", () => {
+        const co = privateCompanies.find(c => c.name === n.getAttribute("data-pname"));
+        if (co) openPrivateModal(co);
+    }));
+}
+
+function renderEcosystem() {
+    const listed = filterListed(companies);
+    const priv = filterPrivateList(privateCompanies);
+    const regionLabel = getCountryLabel(currentCountry);
+    const listedCap = listed.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+    const privVal = priv.reduce((s, c) => s + (c.val || 0), 0);
+
+    const ROOT_COLOR = "#6366f1";
+
+    // Gộp unicorn vào đúng tầng cung ứng (taxonomy 6 tầng niêm yết).
+    const regionOf = (country) => (country === "CN" ? "CN" : "US");
+    const REGIONS = [
+        { id: "CN", label: "Trung Quốc", emoji: "🇨🇳", color: "#f43f5e" },
+        { id: "US", label: "Mỹ & phần còn lại", emoji: "🌐", color: "#3b82f6" }
+    ];
+
+    // Dựng 2 nhánh theo khu vực; mỗi nhánh xòe ra 6 tầng cung ứng.
+    const trunks = REGIONS.map(region => {
+        const tiers = TIERS.map(t => {
+            const listedCos = listed.filter(c => c.tier === t.id && regionOf(c.country) === region.id);
+            const privCos = priv.filter(c => PTIER_TO_TIER[c.ptier] === t.id && regionOf(c.country) === region.id);
+            const leavesAll = [
+                ...listedCos.map(c => ({
+                    label: `${getCountryFlag(c.country)} ${c.tk}`,
+                    title: `${c.name} · ${formatCap(c.cap[CUR] || 0)} vốn hóa`,
+                    attr: `data-tk="${c.tk}"`,
+                    size: c.cap[CUR] || 0
+                })),
+                ...privCos.map(c => ({
+                    label: `🦄 ${getCountryFlag(c.country)} ${mmTrunc(c.name, 13)}`,
+                    title: `${c.name} (unicorn) · ${c.cat} · ${formatCap(c.val)} định giá`,
+                    attr: `data-pname="${c.name.replace(/"/g, "&quot;")}"`,
+                    size: c.val || 0
+                }))
+            ].sort((a, b) => b.size - a.size);
+            return {
+                tier: t, count: leavesAll.length,
+                leaves: leavesAll.slice(0, 7),
+                extra: Math.max(0, leavesAll.length - 7)
+            };
+        }).filter(g => g.count > 0);
+        const total = tiers.reduce((s, g) => s + g.count, 0);
+        return { label: region.label, emoji: region.emoji, color: region.color, total, tiers };
+    }).filter(tr => tr.tiers.length > 0);
+
+    // Bố trí theo trục dọc: mỗi lá 1 hàng, node tầng/nhánh canh giữa các con.
+    let y = MM.pad;
+    for (const tr of trunks) {
+        for (const g of tr.tiers) {
+            const start = y;
+            let ly = start;
+            for (const leaf of g.leaves) { leaf.y = ly + MM.rowH / 2; ly += MM.rowH; }
+            if (g.extra > 0) { g.extraY = ly + MM.rowH / 2; ly += MM.rowH; }
+            g.y = (start + ly) / 2;
+            y = ly + MM.tierGap;
+        }
+        const first = tr.tiers[0], last = tr.tiers[tr.tiers.length - 1];
+        tr.y = (first.y + last.y) / 2;
+        y += MM.trunkGap;
+    }
+    const totalH = Math.max(y + MM.pad, 200);
+    const rootY = trunks.length ? (trunks[0].y + trunks[trunks.length - 1].y) / 2 : totalH / 2;
+
+    // Vẽ cạnh trước (nằm dưới), node sau.
+    let edges = "", nodes = "";
+    const rRight = MM.rootX + MM.rootW, tRight = MM.trunkX + MM.trunkW, tierRight = MM.tierX + MM.tierW;
+
+    for (const tr of trunks) {
+        edges += mmEdge(rRight, rootY, MM.trunkX, tr.y, tr.color);
+        for (const g of tr.tiers) {
+            edges += mmEdge(tRight, tr.y, MM.tierX, g.y, tr.color);
+            for (const leaf of g.leaves) edges += mmEdge(tierRight, g.y, MM.leafX, leaf.y, g.tier.color);
+            if (g.extra > 0) edges += mmEdge(tierRight, g.y, MM.leafX, g.extraY, g.tier.color);
+        }
+    }
+
+    nodes += mmNode(MM.rootX, rootY, MM.rootW, "🌐 Chuỗi AI toàn cầu", {
+        cls: "mm-root", fill: ROOT_COLOR, stroke: ROOT_COLOR, textFill: "#fff", bold: true
+    });
+
+    for (const tr of trunks) {
+        nodes += mmNode(MM.trunkX, tr.y, MM.trunkW, `${tr.emoji} ${mmTrunc(tr.label, 16)} · ${tr.total}`, {
+            cls: "mm-trunk", fill: tr.color, stroke: tr.color, textFill: "#fff", bold: true,
+            title: `${tr.label}: ${tr.total} công ty AI`
+        });
+        for (const g of tr.tiers) {
+            const c = g.tier.color;
+            nodes += mmNode(MM.tierX, g.y, MM.tierW, `${g.tier.emoji} ${mmTrunc(mmShortTier(g.tier.label), 22)} · ${g.count}`, {
+                cls: "mm-tier", fill: `${c}22`, stroke: `${c}88`, textFill: c,
+                title: `${g.tier.label} — ${g.tier.desc}`
+            });
+            for (const leaf of g.leaves) {
+                nodes += mmNode(MM.leafX, leaf.y, MM.leafW, leaf.label, {
+                    cls: "mm-leaf", fill: `${c}14`, stroke: `${c}55`, textFill: c,
+                    title: leaf.title, attr: leaf.attr
+                });
+            }
+            if (g.extra > 0) {
+                nodes += mmNode(MM.leafX, g.extraY, MM.leafW, `+${g.extra} thực thể khác`, {
+                    cls: "mm-more", fill: "transparent", stroke: `${c}44`, textFill: c
+                });
+            }
+        }
+    }
+
+    const svg = trunks.length
+        ? `<div class="mm-scroll"><svg class="mm-svg" viewBox="0 0 ${MM.vw} ${totalH}" width="${MM.vw}" height="${totalH}" preserveAspectRatio="xMidYMin meet">${edges}${nodes}</svg></div>`
+        : `<div class="eco-intro">Không có dữ liệu cho vùng lọc <b>${regionLabel}</b>.</div>`;
+
+    const topModels = modelsData.filter(m => m.cat === "llm" && m.rank <= 3).map(m => m.name).join(" · ");
+    const topApps = productsData.filter(p => p.cat === "chat" && p.rank <= 3).map(p => p.name).join(" · ");
+
+    const cnTrunk = trunks.find(t => t.color === "#f43f5e");
+    const usTrunk = trunks.find(t => t.color === "#3b82f6");
+
+    const html = `<div class="eco-wrap">
+        <div class="eco-intro">
+            <b>🗺️ Sơ đồ logic chuỗi AI toàn cầu</b> · lọc <b>${regionLabel}</b> · 6/2026<br>
+            Gốc <b>🌐 Chuỗi AI toàn cầu</b> tách 2 hệ sinh thái <b>🇨🇳 Trung Quốc</b> và <b>🌐 Mỹ &amp; phần còn lại</b>;
+            mỗi bên xòe ra 6 tầng cung ứng <b>silicon → hạ tầng → cloud → platform → ứng dụng → edge</b> (đọc trên xuống = chiều cung ứng:
+            tầng trên cung cấp đầu vào cho tầng dưới). Mỗi tầng liệt kê công ty niêm yết + unicorn (🦄). Nhấn một nút để mở báo cáo.
+        </div>
+        <div class="eco-summary">
+            <div class="eco-stat"><div class="eco-stat-val">${cnTrunk ? cnTrunk.total : 0}</div><div class="eco-stat-lbl">🇨🇳 Công ty Trung Quốc</div></div>
+            <div class="eco-stat"><div class="eco-stat-val">${usTrunk ? usTrunk.total : 0}</div><div class="eco-stat-lbl">🌐 Mỹ &amp; phần còn lại</div></div>
+            <div class="eco-stat"><div class="eco-stat-val">${listed.length}</div><div class="eco-stat-lbl">Niêm yết · ${formatCap(listedCap)}</div></div>
+            <div class="eco-stat"><div class="eco-stat-val">${priv.length}</div><div class="eco-stat-lbl">🦄 Unicorn · ${formatCap(privVal)}</div></div>
+        </div>
+        <div class="eco-intel">
+            <div class="eco-intel-title">🧠 Lớp trí tuệ chạy trên chuỗi này</div>
+            <div class="eco-intel-chips">
+                <span class="eco-intel-chip">Frontier LLM: ${topModels || "—"}</span>
+                <span class="eco-intel-chip">Ứng dụng đầu cuối: ${topApps || "—"}</span>
+            </div>
+        </div>
+        ${svg}
+    </div>`;
+
+    document.getElementById("mainContent").innerHTML = html;
+    bindEcoClicks();
+}
+
 function renderMarkets(filterTier, sortBy) {
     let filtered = filterListed(filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier));
     if (sortBy === "growth") {
@@ -375,10 +772,51 @@ function renderPrivate(filterTier) {
     document.getElementById("mainContent").innerHTML = html;
     document.querySelectorAll(".private-card").forEach(card => card.addEventListener("click", () => { const name = card.getAttribute("data-name"); const co = privateCompanies.find(c => c.name === name); if (co) openPrivateModal(co); }));
 }
+function fmtDateTime(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d)) return "—";
+    return d.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function liveLlmPanelHtml() {
+    if (!liveLlm || !liveLlm.models || !liveLlm.models.length) return "";
+    const L = liveLlm;
+    let rows = "";
+    for (const m of L.models) {
+        const medal = m.rank === 1 ? "🥇" : m.rank === 2 ? "🥈" : m.rank === 3 ? "🥉" : `#${m.rank}`;
+        const openBadge = m.open ? `<span class="llm-live-tag">OPEN</span>` : "";
+        const ctx = m.context ? `${Math.round(m.context / 1000)}K ctx` : "";
+        const price = m.pricePrompt != null ? `$${m.pricePrompt}/M in` : "";
+        const meta = [m.org, ctx, price].filter(Boolean).join(" · ");
+        rows += `<div class="llm-live-row">
+            <div class="llm-live-rank">${medal}</div>
+            <div class="llm-live-main">
+                <div class="llm-live-name">${m.flag} ${m.model} ${openBadge}</div>
+                <div class="llm-live-sub">${meta}</div>
+            </div>
+            <div class="llm-live-score">
+                <div class="llm-live-elo">${m.elo}<span class="llm-live-ci">${m.ci || ""}</span></div>
+                <div class="llm-live-votes">${m.votes ? m.votes.toLocaleString("vi-VN") + " votes" : ""}</div>
+            </div>
+        </div>`;
+    }
+    return `<div class="llm-live-panel">
+        <div class="llm-live-head">
+            <span class="llm-live-badge"><span class="llm-live-dot"></span>LIVE · dữ liệu thật</span>
+            <span class="llm-live-title">Bảng xếp hạng LLM theo Elo người dùng bình chọn</span>
+        </div>
+        <div class="llm-live-source">Nguồn: <a href="${L.sourceUrl}" target="_blank" rel="noopener">${L.source}</a> · lấy lúc ${fmtDateTime(L.fetchedAt)} · ${L.count} model (${L.enriched} có giá/context từ OpenRouter)</div>
+        <div class="llm-live-note">⚠️ Đây là số liệu Arena Elo công bố công khai (cập nhật theo nguồn gốc, có thể trễ hơn các dự phóng 6/2026 ở phần bên dưới). Elo = điểm so kè do người dùng bình chọn; càng cao càng mạnh.</div>
+        <div class="llm-live-list">${rows}</div>
+    </div>`;
+}
+
 function renderModels() {
     const cn = modelsData.filter(m => m.flag === "🇨🇳").length;
     const op = modelsData.filter(m => m.open).length;
-    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #6366f1; padding-left:8px;">🏆 ${modelsData.length} model AI hàng đầu theo ${MODEL_CATEGORIES.length} lĩnh vực · ${cn} model Trung Quốc 🇨🇳 · ${op} mã nguồn mở (OPEN) · cập nhật 6/2026. Nguồn: Artificial Analysis, LMArena, SWE-bench Pro, BenchLM…</div>`;
+    let html = liveLlmPanelHtml();
+    html += `<div style="font-size:0.7rem; color:var(--text-dim); margin:14px 0; border-left:3px solid #6366f1; padding-left:8px;">🏆 ${modelsData.length} model AI hàng đầu theo ${MODEL_CATEGORIES.length} lĩnh vực · ${cn} model Trung Quốc 🇨🇳 · ${op} mã nguồn mở (OPEN) · biên tập 6/2026 (dự phóng). Nguồn tham chiếu: Artificial Analysis, LMArena, SWE-bench Pro, BenchLM…</div>`;
     for (const cat of MODEL_CATEGORIES) {
         const rows = modelsData.filter(m => m.cat === cat.id).sort((a, b) => a.rank - b.rank);
         if (!rows.length) continue;
@@ -386,7 +824,7 @@ function renderModels() {
         for (const m of rows) {
             const medal = m.rank === 1 ? "🥇" : m.rank === 2 ? "🥈" : m.rank === 3 ? "🥉" : `#${m.rank}`;
             const openBadge = m.open ? `<span style="font-size:0.5rem; background:#10b98120; color:#10b981; padding:1px 5px; border-radius:10px; vertical-align:middle;">OPEN</span>` : "";
-            html += `<div style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
+            html += `<div class="rank-row" data-mname="${m.name.replace(/"/g, "&quot;")}" data-mcat="${m.cat}" style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color}; cursor:pointer;">
                 <div style="font-size:0.95rem; font-weight:800; min-width:32px; text-align:center; color:${cat.color}">${medal}</div>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:0.82rem;">${m.flag} ${m.name} ${openBadge}</div>
@@ -398,6 +836,11 @@ function renderModels() {
         html += `</div>`;
     }
     document.getElementById("mainContent").innerHTML = html;
+    document.querySelectorAll(".rank-row[data-mname]").forEach(row => row.addEventListener("click", () => {
+        const name = row.getAttribute("data-mname"), c = row.getAttribute("data-mcat");
+        const m = modelsData.find(x => x.name === name && x.cat === c);
+        if (m) openModelModal(m);
+    }));
 }
 function renderProducts() {
     const cn = productsData.filter(m => m.flag === "🇨🇳").length;
@@ -408,7 +851,7 @@ function renderProducts() {
         html += `<div class="tier-section"><div class="tier-header" style="border-bottom-color:${cat.color}"><span class="tier-title" style="color:${cat.color}">${cat.label}</span><span class="tier-desc">${rows.length} sản phẩm · ${cat.src}</span></div>`;
         for (const m of rows) {
             const medal = m.rank === 1 ? "🥇" : m.rank === 2 ? "🥈" : m.rank === 3 ? "🥉" : `#${m.rank}`;
-            html += `<div style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
+            html += `<div class="rank-row" data-pname="${m.name.replace(/"/g, "&quot;")}" data-pcat="${m.cat}" style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color}; cursor:pointer;">
                 <div style="font-size:0.95rem; font-weight:800; min-width:32px; text-align:center; color:${cat.color}">${medal}</div>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:0.82rem;">${m.flag} ${m.name}</div>
@@ -420,6 +863,11 @@ function renderProducts() {
         html += `</div>`;
     }
     document.getElementById("mainContent").innerHTML = html;
+    document.querySelectorAll(".rank-row[data-pname]").forEach(row => row.addEventListener("click", () => {
+        const name = row.getAttribute("data-pname"), c = row.getAttribute("data-pcat");
+        const p = productsData.find(x => x.name === name && x.cat === c);
+        if (p) openProductModal(p);
+    }));
 }
 function median(nums) {
     if (!nums.length) return null;
@@ -936,23 +1384,38 @@ let currentTab = "grid", currentTier = 0, currentSort = "growth";
 
 function updateFilterBars() {
     const showDataTabs = ["grid", "markets", "revenue", "private"].includes(currentTab);
+    const showEcosystem = currentTab === "ecosystem";
     const showSort = ["grid", "markets", "revenue"].includes(currentTab);
     const fb = document.querySelector(".filter-bar");
-    if (fb) fb.style.display = showDataTabs ? "" : "none";
-    document.querySelectorAll(".filter-btn[data-tier]").forEach(b => { b.style.display = showDataTabs ? "" : "none"; });
+    if (fb) fb.style.display = (showDataTabs || showEcosystem) ? "" : "none";
+    const showTierFilters = showDataTabs && !showEcosystem;
+    document.querySelectorAll(".filter-btn[data-tier]").forEach(b => { b.style.display = showTierFilters ? "" : "none"; });
     const countryBar = document.getElementById("countryFilterBar");
     if (countryBar) countryBar.style.display = "flex";
     const sortGroup = document.querySelector(".sort-group");
     if (sortGroup) sortGroup.style.display = showSort ? "" : "none";
 }
 
+function updatePageChrome() {
+    const hideCharts = currentTab === "ecosystem";
+    document.querySelectorAll(".charts-row").forEach(el => { el.style.display = hideCharts ? "none" : ""; });
+    const secTitle = document.querySelector(".section-title");
+    const secSub = document.querySelector(".section-sub");
+    if (secTitle) secTitle.style.display = hideCharts ? "none" : "";
+    if (secSub) secSub.style.display = hideCharts ? "none" : "";
+    const legend = document.getElementById("legendContainer");
+    if (legend) legend.style.display = hideCharts ? "none" : "";
+}
+
 function refreshMain() {
     updateFilterBars();
+    updatePageChrome();
     updateSortButtons();
     if (currentTab === "revenue" && currentSort === "growth") currentSort = "revenue";
     if (currentTab !== "revenue" && currentSort === "revenue") currentSort = "growth";
 
     if (currentTab === "grid") renderGrid(currentTier, currentSort);
+    else if (currentTab === "ecosystem") renderEcosystem();
     else if (currentTab === "markets") renderMarkets(currentTier, currentSort);
     else if (currentTab === "revenue") renderRevenue(currentTier, currentSort);
     else if (currentTab === "private") renderPrivate(currentTier);
@@ -1049,8 +1512,71 @@ function initTheme() {
     });
 }
 
+// ----------------------------- Kéo–thả đổi thứ tự tab -----------------------------
+const TAB_ORDER_KEY = "tabOrder";
+
+function restoreTabOrder() {
+    const tabs = document.querySelector(".tabs");
+    if (!tabs) return;
+    let order = null;
+    try { order = JSON.parse(localStorage.getItem(TAB_ORDER_KEY) || "null"); } catch { order = null; }
+    if (!Array.isArray(order)) return;
+    const byId = new Map([...tabs.querySelectorAll(".tab-btn")].map(b => [b.getAttribute("data-tab"), b]));
+    order.forEach(id => { const b = byId.get(id); if (b) tabs.appendChild(b); });
+}
+
+function persistTabOrder() {
+    const tabs = document.querySelector(".tabs");
+    if (!tabs) return;
+    const order = [...tabs.querySelectorAll(".tab-btn")].map(b => b.getAttribute("data-tab"));
+    try { localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(order)); } catch { /* ignore */ }
+}
+
+function tabDragAfter(tabs, x) {
+    const els = [...tabs.querySelectorAll(".tab-btn:not(.dragging)")];
+    let closest = { offset: -Infinity, el: null };
+    for (const el of els) {
+        const box = el.getBoundingClientRect();
+        const offset = x - box.left - box.width / 2;
+        if (offset < 0 && offset > closest.offset) closest = { offset, el };
+    }
+    return closest.el;
+}
+
+function initTabDrag() {
+    const tabs = document.querySelector(".tabs");
+    if (!tabs) return;
+    let dragEl = null;
+    tabs.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.setAttribute("draggable", "true");
+        btn.addEventListener("dragstart", (e) => {
+            dragEl = btn;
+            btn.classList.add("dragging");
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = "move";
+                try { e.dataTransfer.setData("text/plain", btn.getAttribute("data-tab")); } catch { /* ignore */ }
+            }
+        });
+        btn.addEventListener("dragend", () => {
+            btn.classList.remove("dragging");
+            dragEl = null;
+            persistTabOrder();
+        });
+    });
+    tabs.addEventListener("dragover", (e) => {
+        if (!dragEl) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        const after = tabDragAfter(tabs, e.clientX);
+        if (after == null) tabs.appendChild(dragEl);
+        else if (after !== dragEl) tabs.insertBefore(dragEl, after);
+    });
+    tabs.addEventListener("drop", (e) => e.preventDefault());
+}
+
 // ----------------------------- Bootstrap -----------------------------
 function bindEvents() {
+    restoreTabOrder();
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
@@ -1072,6 +1598,7 @@ function bindEvents() {
     document.querySelectorAll(".sort-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentSort = btn.getAttribute("data-sort"); if (currentTab === "grid" || currentTab === "markets" || currentTab === "revenue") refreshMain(); }));
     document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
     document.getElementById("companyModal").addEventListener("click", (e) => { if (e.target === document.getElementById("companyModal")) closeModal(); });
+    initTabDrag();
 }
 
 async function loadState() {
@@ -1103,6 +1630,7 @@ async function loadState() {
     BENCHMARKS = s.benchmarks || [];
     benchmarkScores = s.benchmarkScores || [];
     BENCHMARK_TIMELINE = s.benchmarkTimeline || null;
+    liveLlm = s.liveLlm || null;
     setLastUpdated(s.meta.updatedAt);
 }
 

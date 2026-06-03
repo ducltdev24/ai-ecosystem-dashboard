@@ -15,6 +15,7 @@ Dashboard trực quan hóa **hệ sinh thái AI** (cập nhật tháng 6/2026): 
 - **~57+ mã niêm yết**, gồm Mỹ, **châu Á** (CN/KR/JP/TW), **châu Âu** (ASML, SAP, Mistral ecosystem…).
 - **Unicorn** gồm DeepSeek, Huawei, ByteDance, Mistral, Anthropic, v.v.
 - Tab **💵 Doanh thu AI** — FY2025 niêm yết + ARR tư nhân (ước tính mảng AI, không phải tổng doanh thu tập đoàn).
+- Tab **🗺️ Bức tranh AI** — sơ đồ **mindmap** chuỗi AI toàn cầu: gốc tách 2 hệ sinh thái **🇨🇳 Trung Quốc** / **🌐 Mỹ & phần còn lại**, mỗi bên xòe ra 6 tầng cung ứng (silicon → edge), gộp niêm yết + unicorn, nhấn node mở báo cáo.
 - Tab **📈 Vốn hóa & Tăng trưởng** — gộp xếp hạng tăng trưởng giá & vốn hóa.
 - **Thẻ tổng quan** có tooltip chi tiết, cập nhật theo vùng lọc.
 - **Giao diện sáng/tối**, modal báo cáo kinh doanh, biểu đồ Log/Linear trong modal.
@@ -99,7 +100,7 @@ docker compose up --build
 | 📈 Vốn hóa & Tăng trưởng | Hai bảng: % tăng trưởng giá & vốn hóa (sắp xếp, lọc tầng/quốc gia) |
 | 💵 Doanh thu AI | Doanh thu FY2025 (mảng AI) + ARR unicorn |
 | 🦄 Chưa niêm yết | Unicorn / lab tư nhân (DeepSeek, Huawei, ByteDance, Mistral…) |
-| 🏆 Top Model | LLM, code, ảnh, video, nhạc, voice |
+| 🏆 Top Model | **LIVE** Elo LLM thật (LMArena qua Hugging Face + giá/context OpenRouter) + bảng biên tập theo lĩnh vực |
 | 🚀 Top Ứng dụng | Chat, search, code, design, video, audio, enterprise… |
 | 🧪 Benchmark | AA Index, SWE-bench, Terminal-Bench, GPQA, AIME, HLE + timeline |
 
@@ -128,6 +129,17 @@ Sau khi DB đã tồn tại, chỉnh `seed-data.js` **không** tự áp vào DB 
 ## Nguồn dữ liệu
 
 Tổng hợp tham khảo 6/2026: Artificial Analysis, LMArena, SWE-bench, báo cáo công khai, vốn hóa/ARR ước tính. **Giá real-time là mô phỏng** (không phải feed thị trường thật). Doanh thu AI là **ước tính tách mảng AI**, không phải báo cáo tài chính đầy đủ.
+
+### Dữ liệu LLM trực tiếp (thật)
+
+Tab 🏆 Top Model có panel **LIVE** lấy số liệu thật, **không cần API key**:
+
+- **LMArena / Chatbot Arena Elo** — qua dataset Hugging Face [`mathewhe/chatbot-arena-elo`](https://huggingface.co/datasets/mathewhe/chatbot-arena-elo) đọc bằng `datasets-server` (JSON sạch). Cho bảng xếp hạng chất lượng/phổ biến thật theo bình chọn người dùng (Arena Score, votes, tổ chức, giấy phép).
+- **OpenRouter** [`/api/v1/models`](https://openrouter.ai/api/v1/models) — bổ sung context length, giá ($/triệu token), modality.
+
+Cơ chế: `src/sources/live-llm.js` fetch khi khởi động và **refresh mỗi 6 giờ**, cache vào bảng `config` (key `liveLlm`) và trả qua `/api/state`. Nếu fetch lỗi (offline) → **giữ cache cũ**, không làm sập app. Panel hiển thị rõ **nguồn + thời điểm lấy**; đây là số liệu công bố công khai nên có thể trễ hơn các dự phóng biên tập 6/2026 ở phần dưới.
+
+> Vì sao không lấy "ranking theo lượng dùng" của OpenRouter: trang `openrouter.ai/rankings` render phía client (không có JSON công khai), chỉ lấy được bằng headless browser — đi ngược nguyên tắc gọn nhẹ của dự án. Vì sao không dùng Artificial Analysis API: cần API key.
 
 ## Git / SSH (tùy chọn)
 

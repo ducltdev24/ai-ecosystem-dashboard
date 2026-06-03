@@ -7,6 +7,18 @@ import { dirname } from "node:path";
 import { getDb, getFullState } from "./db.js";
 import { seed, ensureBenchmarks, ensureCompanyBusiness, ensureYear2020, ensureAsiaAndCountry, ensureAiRevenue, ensureCatalogExtras } from "./seed.js";
 import { startMarketSimulation } from "./market.js";
+import { refreshLiveLlm } from "./sources/live-llm.js";
+
+const LIVE_LLM_REFRESH_MS = 6 * 60 * 60 * 1000; // 6 giờ
+
+function startLiveLlm() {
+    const run = () => refreshLiveLlm()
+        .then(p => console.log(`✅ LLM trực tiếp: ${p.count} model (LMArena Elo + OpenRouter), bổ sung giá/context cho ${p.enriched}.`))
+        .catch(e => console.warn(`⚠️  Không lấy được dữ liệu LLM trực tiếp (giữ cache cũ): ${e.message}`));
+    run();
+    const timer = setInterval(run, LIVE_LLM_REFRESH_MS);
+    timer.unref?.();
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, "..", "public");
@@ -153,6 +165,8 @@ function start() {
     if (catalog.modelsAdded || catalog.productsAdded) {
         console.log(`✅ Catalog: +${catalog.modelsAdded} model, +${catalog.productsAdded} ứng dụng.`);
     }
+
+    startLiveLlm();
 
     const market = startMarketSimulation({
         intervalMs: TICK_MS,

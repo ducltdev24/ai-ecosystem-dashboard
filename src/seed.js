@@ -69,6 +69,30 @@ function syncBenchmarkDetails(db) {
 }
 
 /**
+ * Gieo lại toàn bộ bảng điểm benchmark khi dữ liệu seed thay đổi (vd. thêm model).
+ * Trả về true nếu đã đồng bộ lại.
+ */
+function syncBenchmarkScores(db) {
+    const row = db.prepare("SELECT COUNT(*) AS n FROM benchmark_scores").get();
+    if (Number(row.n) === benchmarkScores.length) return false;
+    const insScore = db.prepare(
+        "INSERT INTO benchmark_scores(bench, rank, model, org, flag, score, prev, prevName) VALUES(?,?,?,?,?,?,?,?)"
+    );
+    db.exec("BEGIN;");
+    try {
+        db.prepare("DELETE FROM benchmark_scores").run();
+        for (const s of benchmarkScores) {
+            insScore.run(s.bench, s.rank, s.model, s.org, s.flag, s.score, s.prev ?? null, s.prevName ?? null);
+        }
+        db.exec("COMMIT;");
+    } catch (err) {
+        db.exec("ROLLBACK;");
+        throw err;
+    }
+    return true;
+}
+
+/**
  * Bổ sung benchmark cho database đã seed trước đó (migration nhẹ).
  * Cho phép DB cũ nhận tab Benchmark + phần chi tiết mà không gieo lại từ đầu.
  */
@@ -86,9 +110,11 @@ export function ensureBenchmarks() {
         setConfig("benchmarkTimeline", BENCHMARK_TIMELINE, db);
         return { added: true, benchmarks: BENCHMARKS.length };
     }
-    // Đã có benchmark: chỉ đồng bộ phần chi tiết (cho DB cũ thiếu detail).
+    // Đã có benchmark: đồng bộ phần chi tiết + bảng điểm (cho DB cũ).
     syncBenchmarkDetails(db);
-    return { added: false, detailsSynced: true };
+    const scoresSynced = syncBenchmarkScores(db);
+    if (scoresSynced) setConfig("benchmarkTimeline", BENCHMARK_TIMELINE, db);
+    return { added: false, detailsSynced: true, scoresSynced };
 }
 
 /** Cập nhật mốc tăng trưởng 2020→2026 và bổ sung giá/vốn hóa năm 2020 cho DB đã có sẵn. */

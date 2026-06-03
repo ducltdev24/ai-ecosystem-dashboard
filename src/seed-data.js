@@ -323,9 +323,15 @@ export const benchmarkScores = [
     { bench: "aa", rank: 1, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 61.4, prev: 56.0, prevName: "Opus 4.1" },
     { bench: "aa", rank: 2, model: "GPT-5.5", org: "OpenAI", flag: "🇺🇸", score: 60.2, prev: 55.1, prevName: "GPT-5" },
     { bench: "aa", rank: 3, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 57.2, prev: 52.3, prevName: "Gemini 3.0" },
-    { bench: "aa", rank: 4, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 54.0, prev: 47.0, prevName: "Kimi K2" },
-    { bench: "aa", rank: 5, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 52.0, prev: 45.0, prevName: "DeepSeek V3.2" },
-    { bench: "aa", rank: 6, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 49.0, prev: 41.0, prevName: "GLM-5" },
+    { bench: "aa", rank: 4, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 55.5, prev: 50.0, prevName: "Grok 4.1" },
+    { bench: "aa", rank: 5, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 54.0, prev: 47.0, prevName: "Kimi K2" },
+    { bench: "aa", rank: 6, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 52.0, prev: 45.0, prevName: "DeepSeek V3.2" },
+    { bench: "aa", rank: 7, model: "Qwen 3.5 Max", org: "Alibaba", flag: "🇨🇳", score: 50.0, prev: 43.0, prevName: "Qwen 3 Max" },
+    { bench: "aa", rank: 8, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 49.0, prev: 41.0, prevName: "GLM-5" },
+    { bench: "aa", rank: 9, model: "Llama 4.2 Maverick", org: "Meta", flag: "🇺🇸", score: 47.5, prev: 40.0, prevName: "Llama 4 Maverick" },
+    { bench: "aa", rank: 10, model: "ERNIE 5.1", org: "Baidu", flag: "🇨🇳", score: 47.0, prev: 40.5, prevName: "ERNIE 4.5" },
+    { bench: "aa", rank: 11, model: "Mistral 3", org: "Mistral AI", flag: "🇫🇷", score: 44.0, prev: 37.0, prevName: "Mistral Large 2" },
+    { bench: "aa", rank: 12, model: "Pangu 5.0", org: "Huawei", flag: "🇨🇳", score: 43.0, prev: 36.0, prevName: "Pangu 4.0" },
     // SWE-bench Pro
     { bench: "swe", rank: 1, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 69.2, prev: 61.5, prevName: "Opus 4.1" },
     { bench: "swe", rank: 2, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 58.4, prev: 49.0, prevName: "GLM-5" },
@@ -333,30 +339,46 @@ export const benchmarkScores = [
     { bench: "swe", rank: 4, model: "GPT-5.5 Codex", org: "OpenAI", flag: "🇺🇸", score: 56.1, prev: 50.0, prevName: "GPT-5 Codex" },
     { bench: "swe", rank: 5, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 54.0, prev: 46.0, prevName: "Gemini 3.0" },
     { bench: "swe", rank: 6, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 52.5, prev: 44.0, prevName: "Kimi K2" },
+    { bench: "swe", rank: 7, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 50.0, prev: 41.0, prevName: "Grok 4.1" },
+    { bench: "swe", rank: 8, model: "Qwen 3.6-Coder", org: "Alibaba", flag: "🇨🇳", score: 49.0, prev: 40.0, prevName: "Qwen 3-Coder" },
+    { bench: "swe", rank: 9, model: "Mistral 3", org: "Mistral AI", flag: "🇫🇷", score: 40.0, prev: 32.0, prevName: "Mistral Large 2" },
     // Terminal-Bench
     { bench: "term", rank: 1, model: "GPT-5.5 Codex", org: "OpenAI", flag: "🇺🇸", score: 78.2, prev: 69.0, prevName: "GPT-5 Codex" },
     { bench: "term", rank: 2, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 74.5, prev: 66.0, prevName: "Opus 4.1" },
     { bench: "term", rank: 3, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 70.1, prev: 60.0, prevName: "Gemini 3.0" },
     { bench: "term", rank: 4, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 63.0, prev: 52.0, prevName: "DeepSeek V3.2" },
     { bench: "term", rank: 5, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 61.5, prev: 50.0, prevName: "Kimi K2" },
+    { bench: "term", rank: 6, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 60.0, prev: 49.0, prevName: "Grok 4.1" },
+    { bench: "term", rank: 7, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 58.0, prev: 47.0, prevName: "GLM-5" },
+    { bench: "term", rank: 8, model: "Qwen 3.6-Coder", org: "Alibaba", flag: "🇨🇳", score: 55.0, prev: 44.0, prevName: "Qwen 3-Coder" },
     // GPQA Diamond
     { bench: "gpqa", rank: 1, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 91.2, prev: 86.0, prevName: "Gemini 3.0" },
     { bench: "gpqa", rank: 2, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 90.5, prev: 85.0, prevName: "Opus 4.1" },
     { bench: "gpqa", rank: 3, model: "GPT-5.5", org: "OpenAI", flag: "🇺🇸", score: 89.8, prev: 84.0, prevName: "GPT-5" },
-    { bench: "gpqa", rank: 4, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 85.0, prev: 77.0, prevName: "DeepSeek V3.2" },
-    { bench: "gpqa", rank: 5, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 84.0, prev: 75.0, prevName: "Kimi K2" },
+    { bench: "gpqa", rank: 4, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 87.0, prev: 80.0, prevName: "Grok 4.1" },
+    { bench: "gpqa", rank: 5, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 85.0, prev: 77.0, prevName: "DeepSeek V3.2" },
+    { bench: "gpqa", rank: 6, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 84.0, prev: 75.0, prevName: "Kimi K2" },
+    { bench: "gpqa", rank: 7, model: "Qwen 3.5 Max", org: "Alibaba", flag: "🇨🇳", score: 83.0, prev: 74.0, prevName: "Qwen 3 Max" },
+    { bench: "gpqa", rank: 8, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 82.0, prev: 72.0, prevName: "GLM-5" },
+    { bench: "gpqa", rank: 9, model: "ERNIE 5.1", org: "Baidu", flag: "🇨🇳", score: 81.0, prev: 71.0, prevName: "ERNIE 4.5" },
     // AIME 2026
     { bench: "aime", rank: 1, model: "GPT-5.5", org: "OpenAI", flag: "🇺🇸", score: 99.2, prev: 96.0, prevName: "GPT-5" },
     { bench: "aime", rank: 2, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 98.7, prev: 95.0, prevName: "Opus 4.1" },
     { bench: "aime", rank: 3, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 98.0, prev: 94.0, prevName: "Gemini 3.0" },
-    { bench: "aime", rank: 4, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 96.5, prev: 90.0, prevName: "DeepSeek V3.2" },
-    { bench: "aime", rank: 5, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 95.8, prev: 88.0, prevName: "Kimi K2" },
+    { bench: "aime", rank: 4, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 97.5, prev: 92.0, prevName: "Grok 4.1" },
+    { bench: "aime", rank: 5, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 96.5, prev: 90.0, prevName: "DeepSeek V3.2" },
+    { bench: "aime", rank: 6, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 95.8, prev: 88.0, prevName: "Kimi K2" },
+    { bench: "aime", rank: 7, model: "Qwen 3.5 Max", org: "Alibaba", flag: "🇨🇳", score: 94.0, prev: 86.0, prevName: "Qwen 3 Max" },
+    { bench: "aime", rank: 8, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 93.0, prev: 84.0, prevName: "GLM-5" },
     // Humanity's Last Exam
     { bench: "hle", rank: 1, model: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", score: 41.5, prev: 32.0, prevName: "Opus 4.1" },
     { bench: "hle", rank: 2, model: "GPT-5.5", org: "OpenAI", flag: "🇺🇸", score: 40.2, prev: 30.0, prevName: "GPT-5" },
     { bench: "hle", rank: 3, model: "Gemini 3.1 Pro", org: "Google DeepMind", flag: "🇺🇸", score: 38.0, prev: 28.0, prevName: "Gemini 3.0" },
-    { bench: "hle", rank: 4, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 32.0, prev: 22.0, prevName: "DeepSeek V3.2" },
-    { bench: "hle", rank: 5, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 30.5, prev: 20.0, prevName: "Kimi K2" }
+    { bench: "hle", rank: 4, model: "Grok 4.3", org: "xAI", flag: "🇺🇸", score: 34.0, prev: 24.0, prevName: "Grok 4.1" },
+    { bench: "hle", rank: 5, model: "DeepSeek V4 Pro", org: "DeepSeek", flag: "🇨🇳", score: 32.0, prev: 22.0, prevName: "DeepSeek V3.2" },
+    { bench: "hle", rank: 6, model: "Kimi K2.6", org: "Moonshot AI", flag: "🇨🇳", score: 30.5, prev: 20.0, prevName: "Kimi K2" },
+    { bench: "hle", rank: 7, model: "Qwen 3.5 Max", org: "Alibaba", flag: "🇨🇳", score: 28.0, prev: 18.0, prevName: "Qwen 3 Max" },
+    { bench: "hle", rank: 8, model: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", score: 27.0, prev: 17.0, prevName: "GLM-5" }
 ];
 
 // Tiến hóa AA Intelligence Index của các dòng model frontier theo thời gian —
@@ -367,8 +389,10 @@ export const BENCHMARK_TIMELINE = {
         { name: "Anthropic · Claude", flag: "🇺🇸", color: "#d97706", data: [24, 28, 34, 39, 46, 53, 58, 61.4] },
         { name: "OpenAI · GPT", flag: "🇺🇸", color: "#10b981", data: [26, 30, 35, 41, 48, 54, 59, 60.2] },
         { name: "Google · Gemini", flag: "🇺🇸", color: "#3b82f6", data: [null, 22, 30, 37, 44, 51, 55, 57.2] },
+        { name: "xAI · Grok", flag: "🇺🇸", color: "#a855f7", data: [null, null, 26, 34, 43, 50, 54, 55.5] },
         { name: "DeepSeek 🇨🇳", flag: "🇨🇳", color: "#ef4444", data: [null, null, null, 28, 38, 45, 50, 52] },
-        { name: "Moonshot · Kimi 🇨🇳", flag: "🇨🇳", color: "#f59e0b", data: [null, null, null, null, 33, 43, 50, 54] }
+        { name: "Moonshot · Kimi 🇨🇳", flag: "🇨🇳", color: "#f59e0b", data: [null, null, null, null, 33, 43, 50, 54] },
+        { name: "Alibaba · Qwen 🇨🇳", flag: "🇨🇳", color: "#0ea5e9", data: [null, 20, 27, 34, 42, 46, 49, 50] }
     ]
 };
 

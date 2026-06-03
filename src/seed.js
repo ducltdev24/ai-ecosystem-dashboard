@@ -33,6 +33,32 @@ function insertBenchmarks(db) {
     }
 }
 
+/**
+ * Bổ sung báo cáo mô hình kinh doanh cho các công ty đã có sẵn trong DB cũ.
+ * Idempotent: chỉ ghi cho công ty đang thiếu business_json.
+ */
+export function ensureCompanyBusiness() {
+    const db = getDb();
+    const missing = db.prepare("SELECT COUNT(*) AS n FROM companies WHERE business_json IS NULL").get();
+    if (!missing.n) return { updated: 0 };
+    const upd = db.prepare("UPDATE companies SET business_json = ? WHERE tk = ? AND business_json IS NULL");
+    let count = 0;
+    db.exec("BEGIN;");
+    try {
+        for (const c of companiesData) {
+            if (c.business) {
+                const res = upd.run(JSON.stringify(c.business), c.tk);
+                count += Number(res.changes || 0);
+            }
+        }
+        db.exec("COMMIT;");
+    } catch (err) {
+        db.exec("ROLLBACK;");
+        throw err;
+    }
+    return { updated: count };
+}
+
 /** Đồng bộ phần mô tả chi tiết của benchmark vào DB (idempotent). */
 function syncBenchmarkDetails(db) {
     const upd = db.prepare("UPDATE benchmarks SET detail_json = ? WHERE id = ?");
@@ -100,10 +126,10 @@ export function seed({ force = false } = {}) {
         for (const t of TIERS) insTier.run(t.id, t.label, t.emoji, t.color, t.descr);
 
         const insCo = db.prepare(
-            "INSERT INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo) VALUES(?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json) VALUES(?,?,?,?,?,?,?,?,?,?)"
         );
         for (const c of companiesData) {
-            insCo.run(c.tk, c.tier, c.name, c.note, JSON.stringify(c.cap), JSON.stringify(c.price), c.pe ?? null, c.revenue2025 ?? null, c.ceo ?? null);
+            insCo.run(c.tk, c.tier, c.name, c.note, JSON.stringify(c.cap), JSON.stringify(c.price), c.pe ?? null, c.revenue2025 ?? null, c.ceo ?? null, c.business ? JSON.stringify(c.business) : null);
         }
 
         const insPTier = db.prepare("INSERT INTO private_tiers(id, label, emoji, color, descr) VALUES(?,?,?,?,?)");

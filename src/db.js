@@ -45,15 +45,16 @@ function initSchema(db) {
         );
 
         CREATE TABLE IF NOT EXISTS companies (
-            tk          TEXT PRIMARY KEY,
-            tier        INTEGER NOT NULL,
-            name        TEXT NOT NULL,
-            note        TEXT,
-            cap_json    TEXT NOT NULL,
-            price_json  TEXT NOT NULL,
-            pe          REAL,
-            revenue2025 TEXT,
-            ceo         TEXT
+            tk            TEXT PRIMARY KEY,
+            tier          INTEGER NOT NULL,
+            name          TEXT NOT NULL,
+            note          TEXT,
+            cap_json      TEXT NOT NULL,
+            price_json    TEXT NOT NULL,
+            pe            REAL,
+            revenue2025   TEXT,
+            ceo           TEXT,
+            business_json TEXT
         );
 
         CREATE TABLE IF NOT EXISTS private_tiers (
@@ -146,6 +147,7 @@ function initSchema(db) {
 
     // Migration nhẹ: bổ sung cột cho DB được tạo từ phiên bản trước.
     ensureColumn(db, "benchmarks", "detail_json", "TEXT");
+    ensureColumn(db, "companies", "business_json", "TEXT");
 }
 
 /** Thêm cột vào bảng nếu chưa tồn tại (idempotent). */
@@ -183,7 +185,7 @@ export function getTiers(db = getDb()) {
 
 export function getCompanies(db = getDb()) {
     return db
-        .prepare("SELECT tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo FROM companies")
+        .prepare("SELECT tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json FROM companies")
         .all()
         .map((r) => ({
             tk: r.tk,
@@ -194,7 +196,8 @@ export function getCompanies(db = getDb()) {
             price: parseYearMap(r.price_json),
             pe: r.pe,
             revenue2025: r.revenue2025,
-            ceo: r.ceo
+            ceo: r.ceo,
+            business: r.business_json ? JSON.parse(r.business_json) : null
         }));
 }
 

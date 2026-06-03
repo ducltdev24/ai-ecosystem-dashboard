@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 import { getDb, getFullState } from "./db.js";
-import { seed, ensureBenchmarks } from "./seed.js";
+import { seed, ensureBenchmarks, ensureCompanyBusiness } from "./seed.js";
 import { startMarketSimulation } from "./market.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -130,6 +130,8 @@ function start() {
     );
     const bench = ensureBenchmarks();
     if (bench.added) console.log(`✅ Đã bổ sung ${bench.benchmarks} bộ benchmark cho database.`);
+    const biz = ensureCompanyBusiness();
+    if (biz.updated) console.log(`✅ Đã bổ sung báo cáo mô hình kinh doanh cho ${biz.updated} công ty.`);
 
     const market = startMarketSimulation({
         intervalMs: TICK_MS,

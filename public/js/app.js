@@ -83,6 +83,13 @@ function openModal(company) {
             <div class="modal-stat-item"><div class="modal-stat-label">CEO</div><div class="modal-stat-value" style="font-size:0.9rem;">${company.ceo || "—"}</div></div>
         </div>
         <div class="modal-note" style="border-left-color:${tier.color}"><strong>📌 ${company.note}</strong><br><span style="font-size:0.7rem;">📍 Giá cập nhật real-time (mô phỏng nhịp thị trường)</span></div>
+        ${company.business ? `<div class="biz-report">
+            <div class="biz-title" style="color:${tier.color}">🏢 Báo cáo mô hình kinh doanh</div>
+            <div class="biz-item" style="border-left-color:${tier.color}"><span class="biz-label">⚙️ Mô hình</span><span class="biz-text">${company.business.model}</span></div>
+            <div class="biz-item" style="border-left-color:${tier.color}"><span class="biz-label">💵 Nguồn doanh thu</span><span class="biz-text">${company.business.revenue}</span></div>
+            <div class="biz-item" style="border-left-color:${tier.color}"><span class="biz-label">🛡️ Lợi thế cạnh tranh</span><span class="biz-text">${company.business.moat}</span></div>
+            <div class="biz-item" style="border-left-color:#ef4444"><span class="biz-label">⚠️ Rủi ro chính</span><span class="biz-text">${company.business.risk}</span></div>
+        </div>` : ""}
         <div class="modal-chart-row">
             <div class="chart-container"><div class="chart-header"><h4>📈 Vốn hóa thị trường (tỷ USD)</h4><button id="capScaleBtn" class="scale-toggle" onclick="toggleCapScale()">Linear</button></div><div class="modal-chart"><canvas id="modalCapChart"></canvas></div></div>
             <div class="chart-container"><div class="chart-header"><h4>💹 Giá cổ phiếu (USD)</h4><button id="priceScaleBtn" class="scale-toggle" onclick="togglePriceScale()">Linear</button></div><div class="modal-chart"><canvas id="modalPriceChart"></canvas></div></div>

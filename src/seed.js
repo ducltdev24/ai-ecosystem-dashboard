@@ -1,4 +1,4 @@
-import { getDb, isSeeded, isBenchmarksSeeded, setConfig, getDbPath } from "./db.js";
+import { getDb, getConfig, isSeeded, isBenchmarksSeeded, setConfig, getDbPath } from "./db.js";
 import {
     TIERS,
     companiesData,
@@ -13,7 +13,8 @@ import {
     benchmarkScores,
     BENCHMARK_TIMELINE,
     YEARS,
-    BASE_YEAR
+    BASE_YEAR,
+    COUNTRIES
 } from "./seed-data.js";
 
 /** Gieo dữ liệu benchmark (idempotent). */
@@ -90,6 +91,124 @@ export function ensureBenchmarks() {
     return { added: false, detailsSynced: true };
 }
 
+/** Cập nhật mốc tăng trưởng 2020→2026 và bổ sung giá/vốn hóa năm 2020 cho DB đã có sẵn. */
+export function ensureYear2020() {
+    const db = getDb();
+    const cfg = getConfig(db);
+    const years = Array.isArray(cfg.years) ? cfg.years : [];
+    let configUpdated = false;
+    if (cfg.baseYear !== BASE_YEAR || !years.includes(2020)) {
+        setConfig("years", YEARS, db);
+        setConfig("baseYear", BASE_YEAR, db);
+        configUpdated = true;
+    }
+
+    const upd = db.prepare("UPDATE companies SET cap_json = ?, price_json = ? WHERE tk = ?");
+    let companiesPatched = 0;
+    db.exec("BEGIN;");
+    try {
+        for (const c of companiesData) {
+            if (c.price[2020] == null) continue;
+            const row = db.prepare("SELECT cap_json, price_json FROM companies WHERE tk = ?").get(c.tk);
+            if (!row) continue;
+            const cap = JSON.parse(row.cap_json);
+            const price = JSON.parse(row.price_json);
+            if (price[2020] != null && cap[2020] != null) continue;
+            price[2020] = c.price[2020];
+            if (c.cap[2020] != null) cap[2020] = c.cap[2020];
+            upd.run(JSON.stringify(cap), JSON.stringify(price), c.tk);
+            companiesPatched++;
+        }
+        db.exec("COMMIT;");
+    } catch (err) {
+        db.exec("ROLLBACK;");
+        throw err;
+    }
+    return { configUpdated, companiesPatched };
+}
+
+function ensureColumn(db, table, column, defaultVal) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+    if (!cols.some((c) => c.name === column)) {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT DEFAULT '${defaultVal}'`);
+    }
+}
+
+/** Bổ sung cột country, công ty châu Á (CN/KR/JP) và cấu hình lọc quốc gia. */
+export function ensureAsiaAndCountry() {
+    const db = getDb();
+    ensureColumn(db, "companies", "country", "US");
+    ensureColumn(db, "private_companies", "country", "US");
+
+    const updCo = db.prepare("UPDATE companies SET country = ? WHERE tk = ?");
+    const insCo = db.prepare(
+        "INSERT OR IGNORE INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json, country) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+    );
+    let listedAdded = 0;
+
+    db.exec("BEGIN;");
+    try {
+        for (const c of companiesData) {
+            const res = insCo.run(
+                c.tk, c.tier, c.name, c.note, JSON.stringify(c.cap), JSON.stringify(c.price),
+                c.pe ?? null, c.revenue2025 ?? null, c.ceo ?? null,
+                c.business ? JSON.stringify(c.business) : null, c.country || "US"
+            );
+            if (res.changes) listedAdded++;
+            else updCo.run(c.country || "US", c.tk);
+        }
+
+        const updPrivCountry = db.prepare("UPDATE private_companies SET country = ? WHERE name = ?");
+        const insPriv = db.prepare(
+            "INSERT INTO private_companies(ptier, name, cat, val, arr, round, status, ceo, note, country) VALUES(?,?,?,?,?,?,?,?,?,?)"
+        );
+        db.prepare("DELETE FROM private_companies WHERE name = 'SenseTime'").run();
+
+        let privAdded = 0;
+        for (const c of privateCompanies) {
+            const exists = db.prepare("SELECT id FROM private_companies WHERE name = ?").get(c.name);
+            if (exists) updPrivCountry.run(c.country || "US", c.name);
+            else {
+                insPriv.run(c.ptier, c.name, c.cat, c.val ?? null, c.arr, c.round, c.status, c.ceo, c.note, c.country || "US");
+                privAdded++;
+            }
+        }
+        setConfig("countries", COUNTRIES, db);
+        db.exec("COMMIT;");
+        return { listedAdded, privAdded };
+    } catch (err) {
+        db.exec("ROLLBACK;");
+        throw err;
+    }
+}
+
+/** Đồng bộ doanh thu/ARR chỉ mảng AI từ seed (không ghi đè giá real-time). */
+export function ensureAiRevenue() {
+    const db = getDb();
+    const updRev = db.prepare("UPDATE companies SET revenue2025 = ? WHERE tk = ?");
+    const updArr = db.prepare("UPDATE private_companies SET arr = ? WHERE name = ?");
+    let listed = 0;
+    let priv = 0;
+    db.exec("BEGIN;");
+    try {
+        for (const c of companiesData) {
+            if (!c.revenue2025) continue;
+            const r = updRev.run(c.revenue2025, c.tk);
+            if (r.changes) listed++;
+        }
+        for (const c of privateCompanies) {
+            if (!c.arr || c.arr === "—") continue;
+            const r = updArr.run(c.arr, c.name);
+            if (r.changes) priv++;
+        }
+        db.exec("COMMIT;");
+        return { listed, priv };
+    } catch (err) {
+        db.exec("ROLLBACK;");
+        throw err;
+    }
+}
+
 /**
  * Gieo dữ liệu vào SQLite. Mặc định chỉ gieo khi DB trống.
  * @param {{ force?: boolean }} opts force=true sẽ xóa và gieo lại từ đầu.
@@ -126,20 +245,20 @@ export function seed({ force = false } = {}) {
         for (const t of TIERS) insTier.run(t.id, t.label, t.emoji, t.color, t.descr);
 
         const insCo = db.prepare(
-            "INSERT INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json) VALUES(?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json, country) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
         );
         for (const c of companiesData) {
-            insCo.run(c.tk, c.tier, c.name, c.note, JSON.stringify(c.cap), JSON.stringify(c.price), c.pe ?? null, c.revenue2025 ?? null, c.ceo ?? null, c.business ? JSON.stringify(c.business) : null);
+            insCo.run(c.tk, c.tier, c.name, c.note, JSON.stringify(c.cap), JSON.stringify(c.price), c.pe ?? null, c.revenue2025 ?? null, c.ceo ?? null, c.business ? JSON.stringify(c.business) : null, c.country || "US");
         }
 
         const insPTier = db.prepare("INSERT INTO private_tiers(id, label, emoji, color, descr) VALUES(?,?,?,?,?)");
         for (const t of PRIVATE_TIERS) insPTier.run(t.id, t.label, t.emoji, t.color, t.descr);
 
         const insPriv = db.prepare(
-            "INSERT INTO private_companies(ptier, name, cat, val, arr, round, status, ceo, note) VALUES(?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO private_companies(ptier, name, cat, val, arr, round, status, ceo, note, country) VALUES(?,?,?,?,?,?,?,?,?,?)"
         );
         for (const c of privateCompanies) {
-            insPriv.run(c.ptier, c.name, c.cat, c.val ?? null, c.arr, c.round, c.status, c.ceo, c.note);
+            insPriv.run(c.ptier, c.name, c.cat, c.val ?? null, c.arr, c.round, c.status, c.ceo, c.note, c.country || "US");
         }
 
         const insMCat = db.prepare("INSERT INTO model_categories(id, label, color, src) VALUES(?,?,?,?)");
@@ -177,6 +296,7 @@ export function seed({ force = false } = {}) {
 
     setConfig("years", YEARS, db);
     setConfig("baseYear", BASE_YEAR, db);
+    setConfig("countries", COUNTRIES, db);
     setConfig("benchmarkTimeline", BENCHMARK_TIMELINE, db);
     setConfig("updatedAt", new Date().toISOString(), db);
 

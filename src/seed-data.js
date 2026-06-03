@@ -2,6 +2,11 @@
 // Module này chỉ chứa dữ liệu khởi tạo (seed) cho SQLite. Sau khi seed lần đầu,
 // nguồn dữ liệu chính thức là database; file này dùng để gieo lại khi DB trống.
 
+import { COUNTRIES, asiaListedCompanies, asiaPrivateCompanies } from "./asia-companies.js";
+import { europeListedCompanies, europePrivateCompanies } from "./europe-companies.js";
+import { applyAllAiRevenue } from "./ai-revenue.js";
+export { COUNTRIES };
+
 export const TIERS = [
     { id: 1, label: "Tầng 1 — Silicon & Chip", emoji: "🔴", color: "#ef4444", descr: "GPU, ASIC, HBM, vi xử lý AI" },
     { id: 2, label: "Tầng 2 — Hạ tầng & Năng lượng", emoji: "🟠", color: "#f97316", descr: "Server, networking, làm mát, điện" },
@@ -43,8 +48,35 @@ export const companiesData = [
     { tier: 5, tk: "PANW", name: "Palo Alto", note: "AI-driven security", cap: { 2021: 28, 2022: 21, 2023: 45, 2024: 118, 2025: 120, 2026: 241 }, price: { 2021: 92.79, 2022: 69.77, 2023: 147.44, 2024: 181.96, 2025: 184.20, 2026: 297.18 }, pe: 167, revenue2025: "$9.9B", ceo: "Nikesh Arora", business: { model: "An ninh mạng nền tảng (network, cloud Prisma, SOC Cortex) theo chiến lược 'platformization'.", revenue: "Đăng ký & hỗ trợ phần mềm, dịch chuyển từ phần cứng firewall sang nền tảng/AI.", moat: "Danh mục bảo mật rộng nhất, tích hợp đa nền tảng, gắn chặt doanh nghiệp.", risk: "Cạnh tranh; ưu đãi giá để gom nền tảng làm giảm biên ngắn hạn." } },
     { tier: 5, tk: "ADBE", name: "Adobe", note: "Firefly AI tools", cap: { 2021: 295, 2022: 155, 2023: 200, 2024: 210, 2025: 146, 2026: 107 }, price: { 2021: 620, 2022: 326, 2023: 420, 2024: 441, 2025: 350, 2026: 260.89 }, pe: 15, revenue2025: "$22B", ceo: "Shantanu Narayen", business: { model: "Phần mềm sáng tạo & tài liệu theo đăng ký (Creative Cloud, Document Cloud) cộng Firefly AI.", revenue: "Subscription Digital Media cộng Digital Experience (marketing).", moat: "Bộ công cụ sáng tạo tiêu chuẩn ngành; Firefly dùng dữ liệu sạch bản quyền.", risk: "AI tạo sinh đe dọa/định hình lại thị trường; cạnh tranh Canva; áp lực giá." } },
     { tier: 6, tk: "AAPL", name: "Apple", note: "Apple Intelligence on-device", cap: { 2021: 2910, 2022: 2068, 2023: 3012, 2024: 3540, 2025: 4020, 2026: 4630 }, price: { 2021: 175, 2022: 124, 2023: 181, 2024: 213, 2025: 271, 2026: 315.20 }, pe: 33, revenue2025: "$391B", ceo: "Tim Cook", business: { model: "Bán phần cứng cao cấp (iPhone…) cộng dịch vụ biên cao và Apple Intelligence on-device.", revenue: "iPhone chủ lực cộng Services (App Store, iCloud) tăng đều; thêm Mac/iPad/Wearables.", moat: "Hệ sinh thái khép kín, thương hiệu mạnh, tích hợp phần cứng-phần mềm.", risk: "Phụ thuộc iPhone & thị trường Trung Quốc; chậm hơn ở AI tạo sinh; pháp lý App Store." } },
-    { tier: 6, tk: "TSLA", name: "Tesla", note: "FSD · Optimus robot", cap: { 2021: 1060, 2022: 389, 2023: 800, 2024: 1350, 2025: 1450, 2026: 1591 }, price: { 2021: 352, 2022: 123, 2023: 248, 2024: 404, 2025: 450, 2026: 423.74 }, pe: 385, revenue2025: "$96B", ceo: "Elon Musk", business: { model: "Sản xuất xe điện cộng năng lượng (lưu trữ) và tham vọng AI/robot (FSD, Optimus, robotaxi).", revenue: "Bán xe là chủ lực; Energy storage tăng nhanh; thêm phần mềm FSD & tín chỉ carbon.", moat: "Quy mô EV, dữ liệu lái tự hành, tích hợp pin/năng lượng, thương hiệu.", risk: "Biên xe giảm do cạnh tranh giá; kỳ vọng FSD/robot chưa hiện thực hóa; định giá cao." } }
+    { tier: 6, tk: "TSLA", name: "Tesla", note: "FSD · Optimus robot", cap: { 2021: 1060, 2022: 389, 2023: 800, 2024: 1350, 2025: 1450, 2026: 1591 }, price: { 2021: 352, 2022: 123, 2023: 248, 2024: 404, 2025: 450, 2026: 423.74 }, pe: 385, revenue2025: "$96B", ceo: "Elon Musk", business: { model: "Sản xuất xe điện cộng năng lượng (lưu trữ) và tham vọng AI/robot (FSD, Optimus, robotaxi).", revenue: "Bán xe là chủ lực; Energy storage tăng nhanh; thêm phần mềm FSD & tín chỉ carbon.", moat: "Quy mô EV, dữ liệu lái tự hành, tích hợp pin/năng lượng, thương hiệu.", risk: "Biên xe giảm do cạnh tranh giá; kỳ vọng FSD/robot chưa hiện thực hóa; định giá cao." } },
+    ...asiaListedCompanies,
+    ...europeListedCompanies
 ];
+
+for (const c of companiesData) {
+    if (!c.country) c.country = c.tk === "TSM" ? "TW" : "US";
+}
+
+// Giá cuối năm 2020 (split-adjusted) ≈ giá 2021 × tỷ lệ — dùng làm mốc tăng trưởng 2020→2026.
+const PRICE_2020_RATIO = {
+    NVDA: 0.43, AMD: 0.54, TSLA: 0.35, SMCI: 0.37, VRT: 0.48, PLTR: 0.55, SNOW: 0.44, APP: 0.20,
+    AAPL: 1.28, GOOGL: 1.08, MU: 0.95, TSM: 0.95, INTC: 0.98, MSFT: 1.0, AMZN: 1.0, META: 1.0,
+    AVGO: 0.82, QCOM: 1.0, MRVL: 0.58, ANET: 0.81, DELL: 0.90, ETN: 1.0, ORCL: 0.95, IBM: 0.95,
+    NOW: 0.57, CRM: 0.85, DDOG: 0.60, CRWD: 0.85, PANW: 0.75, ADBE: 1.0, CEG: 0.67,
+    "981": 0.65, "688256": 0.55, BABA: 0.88, BIDU: 0.92, "0700": 0.85, NTES: 0.82,
+    "0020": 0.9, "1024": 0.75, "002230": 0.78, HSAI: 0.35,
+    ASML: 0.72, IFX: 0.78, STM: 0.8, SU: 0.85, SIE: 0.82, ERIC: 0.75, NOK: 0.7, SAP: 0.88, DSY: 0.86
+};
+
+function fillYear2020(c) {
+    if (c.price[2020] != null) return;
+    const baseYear = c.price[2021] != null ? 2021 : c.price[2022] != null ? 2022 : null;
+    if (baseYear == null) return;
+    const ratio = PRICE_2020_RATIO[c.tk] ?? (baseYear === 2022 ? 0.67 : 0.72);
+    c.price[2020] = +(c.price[baseYear] * ratio).toFixed(2);
+    if (c.cap[baseYear] != null) c.cap[2020] = Math.round(c.cap[baseYear] * (c.price[2020] / c.price[baseYear]));
+}
+for (const c of companiesData) fillYear2020(c);
 
 export const PRIVATE_TIERS = [
     { id: 1, label: "P-Tầng 1 — Frontier Labs (mô hình nền tảng)", emoji: "🧠", color: "#f43f5e", descr: "Phòng lab xây dựng mô hình AI tiên phong" },
@@ -62,7 +94,7 @@ export const privateCompanies = [
     { ptier: 1, name: "Thinking Machines", cat: "Mô hình nền tảng", val: 50, arr: "—", round: "Series B · $5B (Q1/2026)", status: "Stealth", ceo: "Mira Murati", note: "Cựu CTO OpenAI sáng lập; a16z dẫn vốn." },
     { ptier: 1, name: "SSI", cat: "Safe superintelligence", val: 32, arr: "Chưa có DT", round: "$2B (4/2025)", status: "Tiền sản phẩm", ceo: "Ilya Sutskever", note: "Pre-revenue; chạy trên TPU Google, ~50 nhân sự." },
     { ptier: 1, name: "Cohere", cat: "Enterprise LLM (+ Aleph Alpha)", val: 20, arr: "—", round: "Hợp nhất Aleph Alpha (4/2026)", status: "Doanh nghiệp/chủ quyền", ceo: "Aidan Gomez", note: "LLM doanh nghiệp; sáp nhập Aleph Alpha (EU)." },
-    { ptier: 1, name: "Mistral AI", cat: "Open model · châu Âu", val: 15, arr: "—", round: "Series C · ~$2B (Q1/2026)", status: "Lab hàng đầu EU", ceo: "Arthur Mensch", note: "Open-weights; ASML đầu tư chiến lược €2B." },
+    { country: "EU", ptier: 1, name: "Mistral AI", cat: "Open model · châu Âu", val: 15, arr: "—", round: "Series C · ~$2B (Q1/2026)", status: "Lab hàng đầu EU", ceo: "Arthur Mensch", note: "Open-weights; ASML đầu tư chiến lược €2B." },
     { ptier: 2, name: "Databricks", cat: "Data + AI platform", val: 134, arr: "$5.4B", round: "Series L · ~$5B (2/2026)", status: "Tư nhân", ceo: "Ali Ghodsi", note: "Tăng >65% YoY; Lakebase & Genie cho AI agent." },
     { ptier: 2, name: "Cerebras", cat: "Chip AI inference", val: 40, arr: "—", round: "IPO mục tiêu ~$40B", status: "Sắp IPO (CBRS)", ceo: "Andrew Feldman", note: "Hợp đồng inference >$10B với OpenAI tới 2028." },
     { ptier: 2, name: "Scale AI", cat: "Data labeling & eval", val: 29, arr: "—", round: "Meta mua 49% · $14.3B", status: "Meta hậu thuẫn", ceo: "Jason Droege", note: "Hạ tầng dữ liệu huấn luyện cho lab & chính phủ." },
@@ -73,7 +105,7 @@ export const privateCompanies = [
     { ptier: 3, name: "Cursor (Anysphere)", cat: "AI code editor · Cursor", val: 60, arr: "$2B", round: "Series E (đàm phán)", status: "SpaceX có quyền mua $60B", ceo: "Michael Truell", note: "Cursor cán mốc $2B ARR; >50% Fortune 500 dùng." },
     { ptier: 3, name: "Cognition", cat: "Agent lập trình · Devin", val: 26, arr: "$0.49B", round: "Series D · $1B (5/2026)", status: "Tư nhân", ceo: "Scott Wu", note: "Devin · kỹ sư phần mềm AI; đã mua lại Windsurf." },
     { ptier: 3, name: "Replit", cat: "Tạo app trên trình duyệt", val: 9, arr: "$0.24B", round: "Series D · $400M (3/2026)", status: "Tư nhân", ceo: "Amjad Masad", note: "x3 định giá trong 6 tháng; mục tiêu $1B ARR." },
-    { ptier: 3, name: "Lovable", cat: "Prompt-to-app · vibe coding", val: 6.6, arr: "$0.2B", round: "$330M (12/2025)", status: "Tư nhân (EU)", ceo: "Anton Osika", note: "Đạt $100M ARR sau 8 tháng — nhanh nhất lịch sử." },
+    { country: "EU", ptier: 3, name: "Lovable", cat: "Prompt-to-app · vibe coding", val: 6.6, arr: "$0.2B", round: "$330M (12/2025)", status: "Tư nhân (EU)", ceo: "Anton Osika", note: "Đạt $100M ARR sau 8 tháng — nhanh nhất lịch sử." },
     { ptier: 3, name: "Poolside", cat: "AI kỹ thuật phần mềm DN", val: 2.2, arr: "—", round: "Series B", status: "Tư nhân", ceo: "Jason Warner", note: "Mô hình lập trình cho doanh nghiệp lớn." },
     { ptier: 4, name: "Perplexity", cat: "AI search", val: 20, arr: "$148M", round: "Series E", status: "Cân nhắc IPO Q3-Q4/2026", ceo: "Aravind Srinivas", note: "45M người dùng/tháng; Pro tăng 6.3x YoY." },
     { ptier: 4, name: "Harvey", cat: "AI pháp lý", val: 11, arr: "$190M", round: "Series F (3/2026)", status: "Tư nhân", ceo: "Winston Weinberg", note: "Trợ lý AI cho hãng luật & pháp chế doanh nghiệp." },
@@ -81,10 +113,10 @@ export const privateCompanies = [
     { ptier: 4, name: "Glean", cat: "Tìm kiếm AI nội bộ DN", val: 7.2, arr: "—", round: "Series F · $150M", status: "Tư nhân", ceo: "Arvind Jain", note: "Search & AI agent trên dữ liệu doanh nghiệp." },
     { ptier: 4, name: "Abridge", cat: "AI y tế · ghi chép lâm sàng", val: 5.3, arr: "—", round: "Series E", status: "Tư nhân", ceo: "Shiv Rao", note: "Chuyển hội thoại bác sĩ-bệnh nhân thành bệnh án." },
     { ptier: 4, name: "Decagon", cat: "Agent trải nghiệm khách hàng", val: 4.5, arr: "—", round: "Series D", status: "Tư nhân", ceo: "Jesse Zhang", note: "Agent CX cho doanh nghiệp." },
-    { ptier: 5, name: "ElevenLabs", cat: "Voice AI", val: 11, arr: "$330M", round: "Series D · $500M (2/2026)", status: "Nhắm IPO", ceo: "Mati Staniszewski", note: "Định giá x3 sau 1 năm; mở rộng sang voice agent." },
+    { country: "EU", ptier: 5, name: "ElevenLabs", cat: "Voice AI", val: 11, arr: "$330M", round: "Series D · $500M (2/2026)", status: "Nhắm IPO", ceo: "Mati Staniszewski", note: "Định giá x3 sau 1 năm; mở rộng sang voice agent." },
     { ptier: 5, name: "Runway", cat: "Video AI / world models", val: 5.3, arr: "$300M", round: "Series E · $315M (2/2026)", status: "Tư nhân", ceo: "Cristóbal Valenzuela", note: "Dẫn đầu video AI; chuyển hướng world models." },
     { ptier: 5, name: "Suno", cat: "Tạo nhạc AI", val: 5, arr: "$300M", round: "Đàm phán (Bond Capital)", status: "Tư nhân", ceo: "Mikey Shulman", note: "ARR tăng 404%; Spotify quan tâm đầu tư." },
-    { ptier: 5, name: "Synthesia", cat: "Avatar AI / video DN", val: 4, arr: "—", round: "Series E · $200M", status: "70% FTSE 100 dùng", ceo: "Victor Riparbelli", note: "Avatar AI cho đào tạo & truyền thông nội bộ." },
+    { country: "EU", ptier: 5, name: "Synthesia", cat: "Avatar AI / video DN", val: 4, arr: "—", round: "Series E · $200M", status: "70% FTSE 100 dùng", ceo: "Victor Riparbelli", note: "Avatar AI cho đào tạo & truyền thông nội bộ." },
     { ptier: 5, name: "Midjourney", cat: "Tạo ảnh AI", val: null, arr: "$500M", round: "Không gọi vốn VC", status: "Có lãi, ~40 người", ceo: "David Holz", note: "Doanh thu >$500M, không định giá VC chính thức." },
     { ptier: 6, name: "Figure AI", cat: "Robot hình người", val: 39, arr: "—", round: "Series C · $1B (5/2026)", status: "BMW triển khai sản xuất", ceo: "Brett Adcock", note: "Robot Figure 03 làm ca 20h tại nhà máy BMW." },
     { ptier: 6, name: "Skild AI", cat: "Model nền tảng cho robot", val: 14, arr: "$30M", round: "Series C · $1.4B (1/2026)", status: "Tư nhân", ceo: "Deepak Pathak", note: "Một 'bộ não' điều khiển mọi loại robot." },
@@ -92,8 +124,15 @@ export const privateCompanies = [
     { ptier: 6, name: "Physical Intelligence", cat: "Model điều khiển robot", val: 11, arr: "—", round: "Đàm phán $1B", status: "Tư nhân", ceo: "Karol Hausman", note: "Mô hình π0 nhận lệnh ngôn ngữ điều khiển robot." },
     { ptier: 6, name: "Nuro", cat: "Xe tự hành giao hàng", val: 6, arr: "—", round: "Series E", status: "Tư nhân", ceo: "Jiajun Zhu", note: "Cấp phép công nghệ lái tự hành L4." },
     { ptier: 6, name: "Boston Dynamics", cat: "Robot Atlas / Spot", val: 4, arr: "—", round: "Hyundai sở hữu", status: "Thuộc Hyundai", ceo: "Robert Playter", note: "Robot hình người Atlas & robot 4 chân Spot." },
-    { ptier: 6, name: "Agility Robotics", cat: "Robot kho · Digit", val: 2.1, arr: "—", round: "Series C", status: "Tư nhân", ceo: "Peggy Johnson", note: "Robot Digit làm việc trong kho hàng." }
+    { ptier: 6, name: "Agility Robotics", cat: "Robot kho · Digit", val: 2.1, arr: "—", round: "Series C", status: "Tư nhân", ceo: "Peggy Johnson", note: "Robot Digit làm việc trong kho hàng." },
+    ...asiaPrivateCompanies,
+    ...europePrivateCompanies
 ];
+
+for (const c of privateCompanies) {
+    if (!c.country) c.country = "US";
+}
+applyAllAiRevenue(companiesData, privateCompanies);
 
 export const MODEL_CATEGORIES = [
     { id: "llm", label: "🧠 LLM / Suy luận (tổng quát)", color: "#6366f1", src: "Artificial Analysis Index · LMArena Elo" },
@@ -330,5 +369,5 @@ export const BENCHMARK_TIMELINE = {
     ]
 };
 
-export const YEARS = [2021, 2022, 2023, 2024, 2025, 2026];
-export const BASE_YEAR = 2023;
+export const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+export const BASE_YEAR = 2020;

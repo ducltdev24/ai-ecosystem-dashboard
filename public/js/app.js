@@ -1,13 +1,14 @@
 // ======================= LOGIC & RENDER (client) =======================
 // Dữ liệu được nạp từ REST API /api/state và cập nhật real-time qua SSE /api/stream.
 
-let TIERS = [], companies = [], PRIVATE_TIERS = [], privateCompanies = [];
+let TIERS = [], companies = [], PRIVATE_TIERS = [], privateCompanies = [], COUNTRIES = [];
+let currentCountry = "ALL";
 let MODEL_CATEGORIES = [], modelsData = [], PRODUCT_CATEGORIES = [], productsData = [];
 let SECONDARY_CHARTS = {};
 let BENCHMARKS = [], benchmarkScores = [], BENCHMARK_TIMELINE = null;
 let benchTimelineChart = null;
-let YEARS = [2021, 2022, 2023, 2024, 2025, 2026];
-let BASE_YEAR = 2023;
+let YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+let BASE_YEAR = 2020;
 let CUR = 2026; // năm hiện tại (mới nhất) — dữ liệu được cập nhật theo thời gian
 
 // Bảng màu cho các biểu đồ phụ (khớp thiết kế gốc)
@@ -23,9 +24,45 @@ const CHART_COLORS = {
 function calcGrowthPrice(c) { let b = c.price[BASE_YEAR], cur = c.price[CUR]; if (!b || !cur) return null; return Math.round((cur - b) / b * 100); }
 function formatCap(v) { if (!v) return "N/A"; return v >= 1000 ? `$${(v / 1000).toFixed(1)}T` : `$${Math.round(v)}B`; }
 function formatPrice(p) { return `$${p.toFixed(2)}`; }
+/** Chuỗi doanh thu/ARR ($215.9B, $148M…) → số tỷ USD để so sánh & vẽ thanh. */
+function parseMoneyB(s) {
+    if (!s || s === "—" || s === "N/A") return null;
+    const m = String(s).replace(/~/g, "").match(/([\d.]+)\s*([MBT])?/i);
+    if (!m) return null;
+    let n = parseFloat(m[1]);
+    const u = (m[2] || "B").toUpperCase();
+    if (u === "M") return n / 1000;
+    if (u === "T") return n * 1000;
+    return n;
+}
+function formatRevB(b) {
+    if (b == null) return "N/A";
+    return b >= 1000 ? `$${(b / 1000).toFixed(1)}T` : b >= 1 ? `$${b % 1 ? b.toFixed(1) : Math.round(b)}B` : `$${Math.round(b * 1000)}M`;
+}
 function getTierColor(tid) { return TIERS.find(t => t.id === tid)?.color || "#6b7280"; }
 function getTierById(tid) { return TIERS.find(t => t.id === tid); }
 function getGrowthColor(g) { if (g === null) return "#475569"; if (g > 300) return "#fbbf24"; if (g > 100) return "#10b981"; if (g > 30) return "#3b82f6"; if (g > 0) return "#6366f1"; return "#ef4444"; }
+
+const COUNTRY_FLAGS = { US: "🇺🇸", EU: "🇪🇺", CN: "🇨🇳", KR: "🇰🇷", JP: "🇯🇵", TW: "🇹🇼", ALL: "🌐" };
+const CLOUD_TKS_BY_COUNTRY = {
+    ALL: ["MSFT", "GOOGL", "AMZN", "ORCL"],
+    US: ["MSFT", "GOOGL", "AMZN", "ORCL"],
+    CN: ["BABA", "BIDU", "0700"],
+    EU: ["SAP"],
+    KR: ["035420"],
+    JP: ["9984"],
+    TW: ["TSM"]
+};
+function getCountryFlag(code) { return COUNTRY_FLAGS[code] || "🌐"; }
+function getCountryLabel(code) { return COUNTRIES.find(c => c.id === code)?.label || code; }
+function filterListed(list) {
+    if (!currentCountry || currentCountry === "ALL") return list;
+    return list.filter(c => c.country === currentCountry);
+}
+function filterPrivateList(list) {
+    if (!currentCountry || currentCountry === "ALL") return list;
+    return list.filter(c => c.country === currentCountry);
+}
 
 // ----------------------------- Modal charts -----------------------------
 let currentCompany = null;
@@ -73,13 +110,13 @@ function openModal(company) {
     const peers = companies.filter(c => c.tier === company.tier && c.tk !== company.tk).slice(0, 5);
     const modalBody = document.getElementById("modalBody");
     modalBody.innerHTML = `
-        <div class="modal-header"><div class="modal-ticker" style="color:${tier.color}">${company.tk}</div><div class="modal-name">${company.name}</div><div class="modal-tier-badge" style="background:${tier.color}20; color:${tier.color}">${tier.emoji} ${tier.label}</div></div>
+        <div class="modal-header"><div class="modal-ticker" style="color:${tier.color}">${getCountryFlag(company.country)} ${company.tk}</div><div class="modal-name">${company.name}</div><div class="modal-tier-badge" style="background:${tier.color}20; color:${tier.color}">${tier.emoji} ${tier.label}</div><div class="modal-tier-badge" style="background:rgba(236,72,153,0.12); color:#f9a8d4">${getCountryLabel(company.country)}</div></div>
         <div class="modal-stats">
             <div class="modal-stat-item"><div class="modal-stat-label">Vốn hóa ${CUR}</div><div class="modal-stat-value">${formatCap(cap26)}</div></div>
             <div class="modal-stat-item"><div class="modal-stat-label">Giá cổ phiếu</div><div class="modal-stat-value">${formatPrice(price26)}</div></div>
             <div class="modal-stat-item"><div class="modal-stat-label">Tăng trưởng giá (${BASE_YEAR}→${CUR})</div><div class="modal-stat-value" style="color:${getGrowthColor(growthPrice)}">${growthPrice !== null ? (growthPrice > 0 ? "+" : "") + growthPrice + "%" : "N/A"}</div></div>
             <div class="modal-stat-item"><div class="modal-stat-label">P/E (forward)</div><div class="modal-stat-value">${company.pe ? company.pe : "N/A"}</div></div>
-            <div class="modal-stat-item"><div class="modal-stat-label">Doanh thu 2025</div><div class="modal-stat-value">${company.revenue2025 || "N/A"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Doanh thu AI (FY2025)</div><div class="modal-stat-value">${company.revenue2025 || "N/A"}</div></div>
             <div class="modal-stat-item"><div class="modal-stat-label">CEO</div><div class="modal-stat-value" style="font-size:0.9rem;">${company.ceo || "—"}</div></div>
         </div>
         <div class="modal-note" style="border-left-color:${tier.color}"><strong>📌 ${company.note}</strong><br><span style="font-size:0.7rem;">📍 Giá cập nhật real-time (mô phỏng nhịp thị trường)</span></div>
@@ -107,9 +144,49 @@ function openModal(company) {
 }
 function closeModal() { document.getElementById("companyModal").classList.remove("active"); if (capChartInstance) capChartInstance.destroy(); if (priceChartInstance) priceChartInstance.destroy(); currentCompany = null; }
 
+function getPrivateTierById(pid) { return PRIVATE_TIERS.find(t => t.id === pid); }
+
+function openPrivateModal(company) {
+    currentCompany = null;
+    if (capChartInstance) { capChartInstance.destroy(); capChartInstance = null; }
+    if (priceChartInstance) { priceChartInstance.destroy(); priceChartInstance = null; }
+    const tier = getPrivateTierById(company.ptier);
+    const color = tier ? tier.color : "#ec4899";
+    const grand = privateCompanies.reduce((s, c) => s + (c.val || 0), 0);
+    const valShare = company.val && grand ? Math.round((company.val / grand) * 100) : null;
+    const peers = privateCompanies.filter(c => c.ptier === company.ptier && c.name !== company.name).sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 6);
+    const modalBody = document.getElementById("modalBody");
+    modalBody.innerHTML = `
+        <div class="modal-header"><div class="modal-ticker" style="color:${color}">${getCountryFlag(company.country)} ${company.name}</div><div class="modal-name">${company.cat}</div>${tier ? `<div class="modal-tier-badge" style="background:${color}20; color:${color}">${tier.emoji} ${tier.label}</div>` : ""}<div class="modal-tier-badge" style="background:rgba(236,72,153,0.12); color:#f9a8d4">${getCountryLabel(company.country)}</div></div>
+        <div class="modal-stats">
+            <div class="modal-stat-item"><div class="modal-stat-label">Định giá gần nhất</div><div class="modal-stat-value" style="color:${color}">${company.val ? formatCap(company.val) : "Chưa định giá VC"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Doanh thu AI (ARR)</div><div class="modal-stat-value">${company.arr && company.arr !== "—" ? company.arr : "N/A"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">% tổng định giá nhóm</div><div class="modal-stat-value">${valShare !== null ? valShare + "%" : "—"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Trạng thái</div><div class="modal-stat-value" style="font-size:0.9rem;">${company.status || "—"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">Vòng gọi vốn</div><div class="modal-stat-value" style="font-size:0.9rem;">${company.round || "—"}</div></div>
+            <div class="modal-stat-item"><div class="modal-stat-label">CEO / Sáng lập</div><div class="modal-stat-value" style="font-size:0.9rem;">${company.ceo || "—"}</div></div>
+        </div>
+        <div class="modal-note" style="border-left-color:${color}"><strong>📌 ${company.note}</strong><br><span style="font-size:0.7rem;">🦄 Công ty AI chưa niêm yết · số liệu vòng gọi vốn gần nhất (6/2026)</span></div>
+        <div class="biz-report">
+            <div class="biz-title" style="color:${color}">🏢 Hồ sơ công ty</div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">🧩 Lĩnh vực</span><span class="biz-text">${company.cat}</span></div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">🔁 Vòng gọi vốn gần nhất</span><span class="biz-text">${company.round || "—"}</span></div>
+            <div class="biz-item" style="border-left-color:${color}"><span class="biz-label">📊 Trạng thái</span><span class="biz-text">${company.status || "—"}</span></div>
+            ${tier ? `<div class="biz-item" style="border-left-color:${color}"><span class="biz-label">🏷️ Tầng lĩnh vực</span><span class="biz-text">${tier.label} — ${tier.desc || ""}</span></div>` : ""}
+        </div>
+        ${peers.length ? `<div><div style="font-size:0.7rem; color:var(--text-muted);">🔗 Cùng nhóm (click để xem):</div><div class="peer-list" id="peerList"></div></div>` : ""}
+    `;
+    if (peers.length) {
+        const peerDiv = document.getElementById("peerList");
+        peerDiv.innerHTML = peers.map(p => `<span class="peer-item" data-name="${p.name}">${p.name}</span>`).join("");
+        peerDiv.querySelectorAll(".peer-item").forEach(el => el.addEventListener("click", (e) => { e.stopPropagation(); const peer = privateCompanies.find(c => c.name === el.getAttribute("data-name")); if (peer) openPrivateModal(peer); }));
+    }
+    document.getElementById("companyModal").classList.add("active");
+}
+
 // ----------------------------- Render tabs -----------------------------
 function renderGrid(filterTier, sortBy) {
-    let filtered = filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier);
+    let filtered = filterListed(filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier));
     if (sortBy === "growth") filtered = [...filtered].sort((a, b) => (calcGrowthPrice(b) ?? -999) - (calcGrowthPrice(a) ?? -999));
     else filtered = [...filtered].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0));
     const tiersToShow = filterTier === 0 ? TIERS : TIERS.filter(t => t.id === filterTier);
@@ -124,7 +201,7 @@ function renderGrid(filterTier, sortBy) {
             const sparkVals = YEARS.map(y => c.price[y]).filter(v => v !== undefined);
             const maxSpark = Math.max(...sparkVals, 1);
             html += `<div class="company-card" data-tk="${c.tk}" style="border-left-color:${tier.color}"><div class="sparkline">${sparkVals.map(v => `<div class="spark-bar" style="height:${Math.round((v / maxSpark) * 24)}px; background:${tier.color}"></div>`).join("")}</div>
-                <div class="company-ticker" style="color:${tier.color}">${c.tk}</div><div class="company-name">${c.name}</div>
+                <div class="company-ticker" style="color:${tier.color}">${getCountryFlag(c.country)} ${c.tk}</div><div class="company-name">${c.name}</div>
                 <div class="company-price">${formatPrice(price26)}</div>
                 <div class="company-growth" style="background:${getGrowthColor(gPrice)}20; color:${getGrowthColor(gPrice)}">${gPrice !== null ? (gPrice > 0 ? "+" : "") + gPrice + "% từ " + BASE_YEAR : "N/A"}</div>
                 <div class="company-note">${c.note.substring(0, 55)}${c.note.length > 55 ? "..." : ""}</div></div>`;
@@ -134,54 +211,145 @@ function renderGrid(filterTier, sortBy) {
     document.getElementById("mainContent").innerHTML = html;
     document.querySelectorAll(".company-card").forEach(card => card.addEventListener("click", () => { const tk = card.getAttribute("data-tk"); const co = companies.find(c => c.tk === tk); if (co) openModal(co); }));
 }
-function renderGrowthChart(filterTier) {
-    let filtered = filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier);
-    filtered = filtered.filter(c => calcGrowthPrice(c) !== null);
-    filtered.sort((a, b) => (calcGrowthPrice(b) ?? -999) - (calcGrowthPrice(a) ?? -999));
-    let html = `<div style="background:var(--surface); border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">📈 Tăng trưởng giá cổ phiếu từ ${BASE_YEAR} → ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:var(--text-dim);">*Click vào từng dòng để xem báo cáo chi tiết</div>`;
+function renderMarkets(filterTier, sortBy) {
+    let filtered = filterListed(filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier));
+    if (sortBy === "growth") {
+        filtered = filtered.filter(c => calcGrowthPrice(c) !== null)
+            .sort((a, b) => (calcGrowthPrice(b) ?? -999) - (calcGrowthPrice(a) ?? -999));
+    } else {
+        filtered = [...filtered].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0));
+    }
+    const maxCap = Math.max(...filtered.map(c => c.cap[CUR] || 0), 1);
+    const maxGrowth = Math.max(...filtered.map(c => calcGrowthPrice(c) ?? 0), 1);
+
+    const sortHint = sortBy === "growth"
+        ? `Đang sắp theo tăng trưởng giá · ${filtered.length} công ty`
+        : `Đang sắp theo vốn hóa · ${filtered.length} công ty`;
+
+    let growthHtml = `<div class="markets-panel"><h3>📈 Tăng trưởng giá ${BASE_YEAR} → ${CUR}</h3><div class="markets-hint">${sortHint} · click dòng để xem báo cáo</div>`;
     for (const c of filtered.slice(0, 30)) {
         const g = calcGrowthPrice(c);
         const tierColor = getTierColor(c.tier);
-        html += `<div class="growth-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='var(--surface-hover)'" onmouseout="this.style.background='transparent'">
-            <div style="display:flex; justify-content:space-between; font-size:0.7rem;"><span><span style="color:${tierColor}; font-weight:600;">${c.tk}</span> ${c.name}</span><span style="color:${getGrowthColor(g)}">${g > 0 ? "+" : ""}${g}%</span></div>
-            <div style="background:var(--track); border-radius:10px; height:22px; overflow:hidden;"><div style="width:${Math.min(100, Math.max(0, g / 15))}%; background:${getGrowthColor(g)}; height:100%;"></div></div>
+        const gBar = g != null ? Math.min(100, Math.max(4, (g / maxGrowth) * 100)) : 0;
+        growthHtml += `<div class="markets-row growth-row" data-tk="${c.tk}">
+            <div class="markets-row-head"><span><span style="color:${tierColor};font-weight:600;">${getCountryFlag(c.country)} ${c.tk}</span> ${c.name}</span><span style="color:${getGrowthColor(g)}">${g != null ? (g > 0 ? "+" : "") + g + "%" : "N/A"}</span></div>
+            <div class="markets-bar"><div style="width:${gBar}%;background:${getGrowthColor(g)}"></div></div>
         </div>`;
     }
-    html += `</div>`;
-    document.getElementById("mainContent").innerHTML = html;
-    document.querySelectorAll(".growth-row").forEach(row => row.addEventListener("click", () => { const tk = row.getAttribute("data-tk"); const co = companies.find(c => c.tk === tk); if (co) openModal(co); }));
-}
-function renderCapChart(filterTier) {
-    let filtered = filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier);
-    filtered.sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0));
-    let html = `<div style="background:var(--surface); border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">💰 Vốn hóa thị trường ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:var(--text-dim);">*Click vào từng công ty để xem báo cáo</div>`;
-    const maxCap = filtered[0]?.cap[CUR] || 1;
-    for (const c of filtered.slice(0, 25)) {
+    growthHtml += `</div>`;
+
+    let capHtml = `<div class="markets-panel"><h3>💰 Vốn hóa ${CUR}</h3><div class="markets-hint">${sortHint} · click dòng để xem báo cáo</div>`;
+    for (const c of filtered.slice(0, 30)) {
         const cap = c.cap[CUR] || 0;
         const widthPercent = (cap / maxCap) * 100;
         const tierColor = getTierColor(c.tier);
-        html += `<div class="cap-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='var(--surface-hover)'" onmouseout="this.style.background='transparent'">
-            <div style="display:flex; justify-content:space-between; font-size:0.7rem;"><span><span style="color:${tierColor}; font-weight:700;">${c.tk}</span> ${c.name}</span><span style="font-weight:600;">${formatCap(cap)}</span></div>
-            <div style="background:var(--track); border-radius:12px; height:26px; overflow:hidden;"><div style="width:${widthPercent}%; background:${tierColor}; height:100%;"></div></div>
+        capHtml += `<div class="markets-row cap-row" data-tk="${c.tk}">
+            <div class="markets-row-head"><span><span style="color:${tierColor};font-weight:700;">${getCountryFlag(c.country)} ${c.tk}</span> ${c.name}</span><span style="font-weight:600;">${formatCap(cap)}</span></div>
+            <div class="markets-bar markets-bar-cap"><div style="width:${widthPercent}%;background:${tierColor}"></div></div>
         </div>`;
     }
-    html += `</div>`;
-    document.getElementById("mainContent").innerHTML = html;
-    document.querySelectorAll(".cap-row").forEach(row => row.addEventListener("click", () => { const tk = row.getAttribute("data-tk"); const co = companies.find(c => c.tk === tk); if (co) openModal(co); }));
+    capHtml += `</div>`;
+
+    document.getElementById("mainContent").innerHTML = `<div class="markets-grid">${growthHtml}${capHtml}</div>`;
+    document.querySelectorAll(".markets-row").forEach(row => row.addEventListener("click", () => {
+        const co = companies.find(c => c.tk === row.getAttribute("data-tk"));
+        if (co) openModal(co);
+    }));
 }
-function renderPrivate() {
-    const grand = privateCompanies.reduce((s, c) => s + (c.val || 0), 0);
-    const maxVal = Math.max(...privateCompanies.map(c => c.val || 0));
-    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #ec4899; padding-left:8px;">🦄 ${privateCompanies.length} công ty AI chưa niêm yết · tổng định giá ≈ ${formatCap(grand)} · phân theo 6 tầng lĩnh vực (số liệu vòng gọi vốn gần nhất 6/2026)</div>`;
+
+function renderRevenue(filterTier, sortBy) {
+    let filtered = filterListed(filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier));
+    const withRev = filtered.filter(c => parseMoneyB(c.revenue2025) != null);
+    const noRev = filtered.filter(c => parseMoneyB(c.revenue2025) == null);
+
+    if (sortBy === "cap") {
+        filtered = [...withRev, ...noRev].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0));
+    } else if (sortBy === "growth") {
+        filtered = [...withRev].sort((a, b) => (calcGrowthPrice(b) ?? -999) - (calcGrowthPrice(a) ?? -999)).concat(noRev);
+    } else {
+        filtered = [...withRev].sort((a, b) => parseMoneyB(b.revenue2025) - parseMoneyB(a.revenue2025)).concat(noRev);
+    }
+
+    const maxRev = Math.max(...withRev.map(c => parseMoneyB(c.revenue2025)), 0.01);
+    const totalRev = withRev.reduce((s, c) => s + parseMoneyB(c.revenue2025), 0);
+    const sortHint = sortBy === "cap"
+        ? `Sắp theo vốn hóa · ${withRev.length} mã có DT`
+        : sortBy === "growth"
+            ? `Sắp theo tăng trưởng giá · ${withRev.length} mã có DT`
+            : `Sắp theo doanh thu · ${withRev.length} mã`;
+
+    let listedHtml = `<div class="markets-panel"><h3>💵 Doanh thu AI FY2025 (niêm yết)</h3>
+        <div class="markets-hint">Chỉ mảng AI · tổng ≈ ${formatRevB(totalRev)} · ${sortHint} · click xem báo cáo</div>`;
+    for (const c of filtered.slice(0, 32)) {
+        const revB = parseMoneyB(c.revenue2025);
+        const tierColor = getTierColor(c.tier);
+        const barW = revB != null ? Math.min(100, Math.max(4, (revB / maxRev) * 100)) : 0;
+        const ps = revB && c.cap[CUR] ? (c.cap[CUR] / revB).toFixed(1) : null;
+        listedHtml += `<div class="markets-row revenue-row" data-tk="${c.tk}">
+            <div class="markets-row-head"><span><span style="color:${tierColor};font-weight:600;">${getCountryFlag(c.country)} ${c.tk}</span> ${c.name}</span>
+            <span style="font-weight:600;color:${tierColor}">${c.revenue2025 || "N/A"}</span></div>
+            <div class="markets-bar markets-bar-cap"><div style="width:${barW}%;background:${tierColor}"></div></div>
+            <div style="font-size:0.62rem;color:var(--text-dim);margin-top:3px;">${revB != null ? `Vốn hóa ${formatCap(c.cap[CUR])}${ps ? ` · P/S ~${ps}x` : ""}${c.pe ? ` · P/E ${c.pe}` : ""}` : "Chưa có số liệu DT"}</div>
+        </div>`;
+    }
+    listedHtml += `</div>`;
+
+    const privWithArr = filterPrivateList(privateCompanies).filter(c => parseMoneyB(c.arr) != null)
+        .sort((a, b) => parseMoneyB(b.arr) - parseMoneyB(a.arr));
+    const maxArr = Math.max(...privWithArr.map(c => parseMoneyB(c.arr)), 0.01);
+    const totalArr = privWithArr.reduce((s, c) => s + parseMoneyB(c.arr), 0);
+
+    let arrHtml = `<div class="markets-panel"><h3>🦄 Doanh thu AI / ARR (chưa niêm yết)</h3>
+        <div class="markets-hint">Chỉ mảng AI · tổng ARR ≈ ${formatRevB(totalArr)} · ${privWithArr.length} mã · click xem hồ sơ</div>`;
+    for (const c of privWithArr.slice(0, 20)) {
+        const arrB = parseMoneyB(c.arr);
+        const tier = getPrivateTierById(c.ptier);
+        const color = tier ? tier.color : "#ec4899";
+        const barW = Math.min(100, Math.max(4, (arrB / maxArr) * 100));
+        arrHtml += `<div class="markets-row private-card revenue-private-row" data-name="${c.name}">
+            <div class="markets-row-head"><span><span style="color:${color};font-weight:600;">${getCountryFlag(c.country)} ${c.name}</span></span>
+            <span style="font-weight:600;color:${color}">${c.arr}</span></div>
+            <div class="markets-bar"><div style="width:${barW}%;background:${color}"></div></div>
+            <div style="font-size:0.62rem;color:var(--text-dim);margin-top:3px;">${c.cat} · ${formatCap(c.val)} định giá</div>
+        </div>`;
+    }
+    arrHtml += `</div>`;
+
+    document.getElementById("mainContent").innerHTML = `<div class="markets-grid">${listedHtml}${arrHtml}</div>`;
+    document.querySelectorAll(".revenue-row").forEach(row => row.addEventListener("click", () => {
+        const co = companies.find(c => c.tk === row.getAttribute("data-tk"));
+        if (co) openModal(co);
+    }));
+    document.querySelectorAll(".revenue-private-row").forEach(row => row.addEventListener("click", () => {
+        const co = privateCompanies.find(c => c.name === row.getAttribute("data-name"));
+        if (co) openPrivateModal(co);
+    }));
+}
+
+function updateSortButtons() {
+    const growthBtn = document.querySelector('.sort-btn[data-sort="growth"]');
+    const revBtn = document.querySelector('.sort-btn[data-sort="revenue"]');
+    const onRevenue = currentTab === "revenue";
+    if (growthBtn) growthBtn.hidden = onRevenue;
+    if (revBtn) revBtn.hidden = !onRevenue;
+}
+
+function renderPrivate(filterTier) {
+    let list = filterPrivateList(privateCompanies);
+    if (filterTier) list = list.filter(c => c.ptier === filterTier);
+    const grand = list.reduce((s, c) => s + (c.val || 0), 0);
+    const maxVal = Math.max(...list.map(c => c.val || 0), 1);
+    const countryHint = currentCountry === "ALL" ? "" : ` · ${getCountryFlag(currentCountry)} ${getCountryLabel(currentCountry)}`;
+    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #ec4899; padding-left:8px;">🦄 ${list.length} công ty chưa niêm yết${countryHint} · tổng định giá ≈ ${formatCap(grand)} · 6 tầng lĩnh vực (6/2026)</div>`;
     for (const tier of PRIVATE_TIERS) {
-        const cos = privateCompanies.filter(c => c.ptier === tier.id).sort((a, b) => (b.val || 0) - (a.val || 0));
+        const cos = list.filter(c => c.ptier === tier.id).sort((a, b) => (b.val || 0) - (a.val || 0));
         if (!cos.length) continue;
         const tierTotal = cos.reduce((s, c) => s + (c.val || 0), 0);
         html += `<div class="tier-section"><div class="tier-header" style="border-bottom-color:${tier.color}"><span class="tier-emoji">${tier.emoji}</span><span class="tier-title" style="color:${tier.color}">${tier.label}</span><span class="tier-desc">${tier.desc} · ${formatCap(tierTotal)}</span></div><div class="company-grid">`;
         for (const c of cos) {
             const barW = c.val ? Math.max(4, Math.round((c.val / maxVal) * 100)) : 0;
-            html += `<div class="company-card" style="border-left-color:${tier.color}; cursor:default;">
-                <div class="company-ticker" style="color:${tier.color}">${c.name}</div>
+            html += `<div class="company-card private-card" data-name="${c.name}" style="border-left-color:${tier.color};">
+                <div class="company-ticker" style="color:${tier.color}">${getCountryFlag(c.country)} ${c.name}</div>
                 <div class="company-name">${c.cat}</div>
                 <div class="company-price">${formatCap(c.val)}</div>
                 <div style="background:var(--bg); border-radius:8px; height:6px; overflow:hidden; margin:6px 0;"><div style="width:${barW}%; background:${tier.color}; height:100%;"></div></div>
@@ -195,6 +363,7 @@ function renderPrivate() {
         html += `</div></div>`;
     }
     document.getElementById("mainContent").innerHTML = html;
+    document.querySelectorAll(".private-card").forEach(card => card.addEventListener("click", () => { const name = card.getAttribute("data-name"); const co = privateCompanies.find(c => c.name === name); if (co) openPrivateModal(co); }));
 }
 function renderModels() {
     const cn = modelsData.filter(m => m.flag === "🇨🇳").length;
@@ -242,24 +411,186 @@ function renderProducts() {
     }
     document.getElementById("mainContent").innerHTML = html;
 }
-function renderStats() {
-    const totalCap = companies.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
-    const bestGrowth = companies.reduce((best, c) => { let g = calcGrowthPrice(c); return (!best.g || g > best.g) ? { tk: c.tk, g: g } : best; }, { tk: "", g: 0 });
-    const nvda = companies.find(c => c.tk === "NVDA");
-    const aapl = companies.find(c => c.tk === "AAPL");
-    document.getElementById("statsContainer").innerHTML = `
-        <div class="stat-card"><div class="stat-label">Tổng vốn hóa AI</div><div class="stat-value" style="color:#fbbf24">${formatCap(totalCap)}</div><div class="stat-sub">${companies.length}+ công ty</div></div>
-        <div class="stat-card"><div class="stat-label">Top tăng trưởng giá</div><div class="stat-value" style="color:#10b981">+${bestGrowth.g}%</div><div class="stat-sub">${bestGrowth.tk}</div></div>
-        <div class="stat-card"><div class="stat-label">NVIDIA giá ${CUR}</div><div class="stat-value" style="color:#76b900">$${nvda ? nvda.price[CUR].toFixed(2) : "—"}</div><div class="stat-sub">+${nvda ? calcGrowthPrice(nvda) : "—"}%</div></div>
-        <div class="stat-card"><div class="stat-label">Apple vốn hóa</div><div class="stat-value" style="color:#a855f7">${formatCap(aapl?.cap[CUR])}</div><div class="stat-sub">Giá $${aapl ? aapl.price[CUR].toFixed(0) : "—"}</div></div>
-        <div class="stat-card"><div class="stat-label">AI Capex 2026</div><div class="stat-value" style="color:#3b82f6">>$700B</div><div class="stat-sub">Big Tech</div></div>
-        <div class="stat-card"><div class="stat-label">Top AI chưa niêm yết</div><div class="stat-value" style="color:#ec4899">${formatCap(Math.max(...privateCompanies.map(c => c.val || 0)))}</div><div class="stat-sub">Anthropic · đã nộp IPO</div></div>
-    `;
+function median(nums) {
+    if (!nums.length) return null;
+    const s = [...nums].sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
+
+function statTipRows(rows) {
+    return rows.map(([k, v]) => `<div class="stat-tip-row"><span>${k}</span><span>${v}</span></div>`).join("");
+}
+
+function statCard({ label, value, color, sub, title, desc, rows }) {
+    return `<div class="stat-card stat-has-tip">
+        <div class="stat-label">${label}</div>
+        <div class="stat-value" style="color:${color}">${value}</div>
+        <div class="stat-sub">${sub}</div>
+        <div class="stat-tip">
+            <div class="stat-tip-title">${title}</div>
+            <div class="stat-tip-desc">${desc}</div>
+            <div class="stat-tip-rows">${statTipRows(rows)}</div>
+        </div>
+    </div>`;
+}
+
+function statsRegionPrefix() {
+    if (!currentCountry || currentCountry === "ALL") return "";
+    const c = COUNTRIES.find(x => x.id === currentCountry);
+    return c ? `${c.emoji} ${c.label} · ` : "";
+}
+
+function renderStats() {
+    const listed = filterListed(companies);
+    const priv = filterPrivateList(privateCompanies);
+    const region = statsRegionPrefix();
+
+    const totalCap = listed.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+    const top5Cap = [...listed].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0)).slice(0, 5);
+    const tierCaps = TIERS.map(t => ({
+        tier: t,
+        cap: listed.filter(c => c.tier === t.id).reduce((s, c) => s + (c.cap[CUR] || 0), 0)
+    })).filter(x => x.cap > 0);
+
+    const tier1 = listed.filter(c => c.tier === 1);
+    const tier1Cap = tier1.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+    const chipLeader = [...tier1].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0))[0];
+    const leaderShare = tier1Cap && chipLeader?.cap[CUR] ? Math.round((chipLeader.cap[CUR] / tier1Cap) * 100) : 0;
+    const topChip = [...tier1].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0)).slice(0, 4);
+
+    const withGrowth = listed.filter(c => calcGrowthPrice(c) !== null);
+    const growths = withGrowth.map(c => calcGrowthPrice(c));
+    const avgGrowth = growths.length ? Math.round(growths.reduce((a, b) => a + b, 0) / growths.length) : 0;
+    const medGrowth = median(growths) ?? 0;
+    const upCount = growths.filter(g => g > 0).length;
+    const topGainers = [...withGrowth].sort((a, b) => calcGrowthPrice(b) - calcGrowthPrice(a)).slice(0, 3);
+    const topLosers = [...withGrowth].sort((a, b) => calcGrowthPrice(a) - calcGrowthPrice(b)).slice(0, 3);
+
+    const cloudTks = CLOUD_TKS_BY_COUNTRY[currentCountry] || CLOUD_TKS_BY_COUNTRY.ALL;
+    const cloudCos = listed.filter(c => cloudTks.includes(c.tk));
+    const cloudCap = cloudCos.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+    const cloudShare = totalCap ? Math.round((cloudCap / totalCap) * 100) : 0;
+    const cloudLabel = currentCountry === "CN" ? "Cloud & internet TQ" : currentCountry === "EU" ? "Enterprise & cloud EU" : "Hyperscaler & Cloud";
+
+    const privateTotal = priv.reduce((s, c) => s + (c.val || 0), 0);
+    const topPrivate = [...priv].filter(c => c.val).sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 5);
+    const ipoReady = priv.filter(c => /IPO|niêm yết/i.test(c.status || "")).length;
+    const topPrivateName = topPrivate[0]?.name || "—";
+
+    const cards = [
+        statCard({
+            label: `${region}Vốn hóa niêm yết`,
+            value: formatCap(totalCap),
+            color: "#fbbf24",
+            sub: `${listed.length} mã · ${tierCaps.length} tầng lĩnh vực`,
+            title: `${region}📊 Công ty niêm yết`,
+            desc: `Tổng vốn hóa ${CUR}${currentCountry && currentCountry !== "ALL" ? ` (${getCountryLabel(currentCountry)})` : ""}. Số liệu cập nhật qua SSE.`,
+            rows: [
+                ["Top 1", `${top5Cap[0]?.tk} · ${formatCap(top5Cap[0]?.cap[CUR])} (${totalCap ? Math.round(top5Cap[0].cap[CUR] / totalCap * 100) : 0}%)`],
+                ["Top 2–3", `${top5Cap[1]?.tk} ${formatCap(top5Cap[1]?.cap[CUR])} · ${top5Cap[2]?.tk} ${formatCap(top5Cap[2]?.cap[CUR])}`],
+                ["Lớn nhất T1", chipLeader ? `${chipLeader.tk} ${formatCap(chipLeader.cap[CUR])}` : "—"],
+                ["Phân bổ", tierCaps.slice(0, 3).map(x => `${x.tier.emoji} ${formatCap(x.cap)}`).join(" · ")],
+                ["Cập nhật", "Real-time (SSE)"]
+            ]
+        }),
+        statCard({
+            label: `${region}Tầng Chip & Silicon`,
+            value: formatCap(tier1Cap),
+            color: "#ef4444",
+            sub: chipLeader ? `${chipLeader.tk} ${leaderShare}% nhóm chip` : tier1.length ? "Tầng 1" : "Không có mã",
+            title: "🔴 Tầng 1 — Silicon & Chip",
+            desc: "GPU, ASIC, HBM, lithography và vi xử lý AI. Tỷ trọng theo mã lớn nhất trong vùng lọc.",
+            rows: [
+                ["Số mã", `${tier1.length} công ty`],
+                ["Dẫn đầu", chipLeader ? `${chipLeader.tk} · ${formatCap(chipLeader.cap[CUR])}` : "—"],
+                ["Giá", chipLeader ? `$${chipLeader.price[CUR]?.toFixed(2) ?? "—"} (+${calcGrowthPrice(chipLeader)}% từ ${BASE_YEAR})` : "—"],
+                ...topChip.slice(0, 3).map((c, i) => [`#${i + 1} ${c.tk}`, formatCap(c.cap[CUR])]),
+                ["% toàn ngành", `${totalCap ? Math.round(tier1Cap / totalCap * 100) : 0}% tổng vốn hóa`]
+            ]
+        }),
+        statCard({
+            label: `${region}Tăng trưởng giá TB`,
+            value: `+${avgGrowth}%`,
+            color: "#10b981",
+            sub: `trung vị +${medGrowth}% · ${upCount}/${withGrowth.length} mã tăng`,
+            title: `📈 Tăng trưởng giá cổ phiếu ${BASE_YEAR} → ${CUR}`,
+            desc: "Trung bình và trung vị % thay đổi giá từ mốc năm gốc đến năm hiện tại — phản ánh xu hướng chung, tránh nhiễu từ một mã outlier (ví dụ APP).",
+            rows: [
+                ["Trung bình", `+${avgGrowth}% (${withGrowth.length} mã)`],
+                ["Trung vị", `+${medGrowth}%`],
+                ["Mã tăng giá", `${upCount} / ${withGrowth.length}`],
+                ...topGainers.map(c => [`▲ ${c.tk}`, `+${calcGrowthPrice(c)}%`]),
+                ...topLosers.map(c => [`▼ ${c.tk}`, `${calcGrowthPrice(c) > 0 ? "+" : ""}${calcGrowthPrice(c)}%`])
+            ]
+        }),
+        statCard({
+            label: `${region}${cloudLabel}`,
+            value: formatCap(cloudCap),
+            color: "#3b82f6",
+            sub: cloudCos.length ? `${cloudShare}% tổng vốn hóa · ${cloudCos.length} mã` : "Không có mã cloud trong vùng",
+            title: `🔵 ${cloudLabel}`,
+            desc: currentCountry === "EU"
+                ? "Nền tảng phần mềm doanh nghiệp & cloud châu Âu (SAP, v.v.)."
+                : currentCountry === "CN"
+                    ? "Big Tech internet & cloud Trung Quốc."
+                    : "Hyperscaler cung cấp nền tảng cloud & GPU cluster cho AI.",
+            rows: cloudCos.length ? cloudCos.map(c => [c.tk, `${formatCap(c.cap[CUR])} · $${c.price[CUR]?.toFixed(0) ?? "—"}`]).concat([
+                ["Tổng nhóm", formatCap(cloudCap)]
+            ]) : [["Gợi ý", "Chọn 🌐 Tất cả hoặc 🇺🇸 Mỹ để xem Big Tech cloud"]]
+        }),
+        statCard({
+            label: `${region}AI chưa niêm yết`,
+            value: formatCap(privateTotal),
+            color: "#ec4899",
+            sub: `${priv.length} unicorn · ${topPrivateName} dẫn đầu`,
+            title: "🦄 Startup & lab AI tư nhân",
+            desc: "Tổng định giá (post-money gần nhất) theo vòng gọi vốn, không phải vốn hóa sàn. Dùng để so sánh quy mô hệ sinh thái AI ngoài thị trường công khai.",
+            rows: [
+                ["Số công ty", `${priv.length}`],
+                ["Tổng định giá", formatCap(privateTotal)],
+                ["Chuẩn bị IPO", `${ipoReady} mã (ước tính)`],
+                ...topPrivate.slice(0, 4).map(c => [c.name, `${formatCap(c.val)} · ${c.status}`])
+            ]
+        }),
+        statCard({
+            label: `${region}Hạ tầng AI (T2)`,
+            value: formatCap(tierCaps.find(x => x.tier.id === 2)?.cap || 0),
+            color: "#f97316",
+            sub: "Server · điện · làm mát · networking",
+            title: "🟠 Tầng 2 — Hạ tầng & Năng lượng",
+            desc: "Capex thực tế cho data center AI: server GPU, làm mát lỏng, nguồn điện, networking. Hưởng lợi trực tiếp từ bùng nổ xây dựng cụm AI.",
+            rows: [
+                ["Vốn hóa T2", formatCap(tierCaps.find(x => x.tier.id === 2)?.cap || 0)],
+                ["% tổng", `${totalCap ? Math.round((tierCaps.find(x => x.tier.id === 2)?.cap || 0) / totalCap * 100) : 0}%`],
+                ["Đại diện", "VRT · SMCI · ANET · DELL · CEG"],
+                ["Xu hướng", "Điện hạt nhân & làm mát lỏng khan hiếm"],
+                ["Nguồn capex", "Big Tech >$700B/năm (2026)"]
+            ]
+        })
+    ];
+    document.getElementById("statsContainer").innerHTML = cards.join("");
+}
+function renderCountryBar() {
+    const bar = document.getElementById("countryFilterBar");
+    if (!bar) return;
+    bar.innerHTML = `<span class="country-label">Quốc gia</span>` +
+        COUNTRIES.map(c => `<button type="button" class="country-btn${c.id === currentCountry ? " active" : ""}" data-country="${c.id}">${c.emoji} ${c.label}</button>`).join("");
+    bar.querySelectorAll(".country-btn").forEach(btn => btn.addEventListener("click", () => {
+        document.querySelectorAll(".country-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCountry = btn.getAttribute("data-country");
+        renderStats();
+        renderLegend();
+        refreshMain();
+    }));
+}
+
 function renderLegend() {
+    const listed = filterListed(companies);
     let html = `<div class="legend-tiers">`;
     for (const tier of TIERS) {
-        const tierCos = companies.filter(c => c.tier === tier.id);
+        const tierCos = listed.filter(c => c.tier === tier.id);
         const totalTier = tierCos.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
         html += `<div class="legend-item" style="border-left-color:${tier.color}"><div class="legend-header"><span class="legend-title">${tier.emoji} ${tier.label}</span><span class="legend-total">${formatCap(totalTier)}</span></div><div class="legend-desc">${tier.desc}</div><div class="legend-companies">${tierCos.slice(0, 6).map(c => `<span style="background:${tier.color}20; color:${tier.color}">${c.tk}</span>`).join("")}${tierCos.length > 6 ? `<span>+${tierCos.length - 6}</span>` : ""}</div></div>`;
     }
@@ -398,16 +729,32 @@ function renderBenchmarks() {
 }
 
 let currentTab = "grid", currentTier = 0, currentSort = "growth";
+
+function updateFilterBars() {
+    const showDataTabs = ["grid", "markets", "revenue", "private"].includes(currentTab);
+    const showSort = ["grid", "markets", "revenue"].includes(currentTab);
+    const fb = document.querySelector(".filter-bar");
+    if (fb) fb.style.display = showDataTabs ? "" : "none";
+    document.querySelectorAll(".filter-btn[data-tier]").forEach(b => { b.style.display = showDataTabs ? "" : "none"; });
+    const countryBar = document.getElementById("countryFilterBar");
+    if (countryBar) countryBar.style.display = "flex";
+    const sortGroup = document.querySelector(".sort-group");
+    if (sortGroup) sortGroup.style.display = showSort ? "" : "none";
+}
+
 function refreshMain() {
+    updateFilterBars();
+    updateSortButtons();
+    if (currentTab === "revenue" && currentSort === "growth") currentSort = "revenue";
+    if (currentTab !== "revenue" && currentSort === "revenue") currentSort = "growth";
+
     if (currentTab === "grid") renderGrid(currentTier, currentSort);
-    else if (currentTab === "growth") renderGrowthChart(currentTier);
-    else if (currentTab === "private") renderPrivate();
+    else if (currentTab === "markets") renderMarkets(currentTier, currentSort);
+    else if (currentTab === "revenue") renderRevenue(currentTier, currentSort);
+    else if (currentTab === "private") renderPrivate(currentTier);
     else if (currentTab === "models") renderModels();
     else if (currentTab === "products") renderProducts();
     else if (currentTab === "bench") renderBenchmarks();
-    else renderCapChart(currentTier);
-    const fb = document.querySelector(".filter-bar");
-    if (fb) fb.style.display = (currentTab === "private" || currentTab === "models" || currentTab === "products" || currentTab === "bench") ? "none" : "";
 }
 
 // ----------------------------- Real-time (SSE) -----------------------------
@@ -431,8 +778,7 @@ function flashChanges(changes) {
         const cls = ch.dir === "up" ? "flash-up" : "flash-down";
         let target = null;
         if (currentTab === "grid") target = document.querySelector(`.company-card[data-tk="${ch.tk}"] .company-price`);
-        else if (currentTab === "growth") target = document.querySelector(`.growth-row[data-tk="${ch.tk}"]`);
-        else if (currentTab === "cap") target = document.querySelector(`.cap-row[data-tk="${ch.tk}"]`);
+        else if (currentTab === "markets") target = document.querySelector(`.markets-row[data-tk="${ch.tk}"] .markets-row-head span:last-child`);
         if (target) {
             target.classList.remove("flash-up", "flash-down");
             void target.offsetWidth; // reset animation
@@ -452,7 +798,7 @@ function applyTick(payload) {
     }
     setLastUpdated(payload.updatedAt);
     renderStats();
-    if (currentTab === "grid" || currentTab === "growth" || currentTab === "cap") {
+    if (currentTab === "grid" || currentTab === "markets") {
         refreshMain();
         flashChanges(payload.changes);
     }
@@ -501,9 +847,25 @@ function initTheme() {
 
 // ----------------------------- Bootstrap -----------------------------
 function bindEvents() {
-    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentTab = btn.getAttribute("data-tab"); refreshMain(); }));
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.getAttribute("data-tab");
+        if (currentTab === "revenue") {
+            currentSort = "revenue";
+            document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active"));
+            const revBtn = document.querySelector('.sort-btn[data-sort="revenue"]');
+            if (revBtn) revBtn.classList.add("active");
+        } else if (currentSort === "revenue") {
+            currentSort = "growth";
+            document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active"));
+            const gBtn = document.querySelector('.sort-btn[data-sort="growth"]');
+            if (gBtn) gBtn.classList.add("active");
+        }
+        refreshMain();
+    }));
     document.querySelectorAll(".filter-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentTier = parseInt(btn.getAttribute("data-tier")); refreshMain(); }));
-    document.querySelectorAll(".sort-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentSort = btn.getAttribute("data-sort"); if (currentTab === "grid") refreshMain(); }));
+    document.querySelectorAll(".sort-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentSort = btn.getAttribute("data-sort"); if (currentTab === "grid" || currentTab === "markets" || currentTab === "revenue") refreshMain(); }));
     document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
     document.getElementById("companyModal").addEventListener("click", (e) => { if (e.target === document.getElementById("companyModal")) closeModal(); });
 }
@@ -518,6 +880,16 @@ async function loadState() {
     PRODUCT_CATEGORIES = s.meta.productCategories;
     YEARS = s.meta.years;
     BASE_YEAR = s.meta.baseYear;
+    COUNTRIES = s.meta.countries || [
+        { id: "ALL", label: "Tất cả", emoji: "🌐" },
+        { id: "US", label: "Mỹ", emoji: "🇺🇸" },
+        { id: "CN", label: "Trung Quốc", emoji: "🇨🇳" },
+        { id: "KR", label: "Hàn Quốc", emoji: "🇰🇷" },
+        { id: "JP", label: "Nhật Bản", emoji: "🇯🇵" },
+        { id: "EU", label: "Châu Âu", emoji: "🇪🇺" },
+        { id: "TW", label: "Đài Loan", emoji: "🇹🇼" }
+    ];
+    renderCountryBar();
     CUR = Math.max(...YEARS);
     companies = s.companies;
     privateCompanies = s.privateCompanies;

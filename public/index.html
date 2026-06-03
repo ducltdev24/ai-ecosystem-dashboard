@@ -31,8 +31,8 @@
     <div class="stats-row" id="statsContainer"></div>
     <div class="tabs">
         <button class="tab-btn active" data-tab="grid">🗂️ Dạng Tầng</button>
-        <button class="tab-btn" data-tab="growth">📈 Tăng trưởng giá %</button>
-        <button class="tab-btn" data-tab="cap">💰 Vốn hóa 2026</button>
+        <button class="tab-btn" data-tab="markets">📈 Vốn hóa & Tăng trưởng</button>
+        <button class="tab-btn" data-tab="revenue">💵 Doanh thu AI</button>
         <button class="tab-btn" data-tab="private">🦄 Chưa niêm yết</button>
         <button class="tab-btn" data-tab="models">🏆 Top Model</button>
         <button class="tab-btn" data-tab="products">🚀 Top Ứng dụng</button>
@@ -46,7 +46,14 @@
         <button class="filter-btn" data-tier="4" style="border-color:#a855f7">🟣 Tầng 4 · Platform</button>
         <button class="filter-btn" data-tier="5" style="border-color:#10b981">🟢 Tầng 5 · Ứng dụng</button>
         <button class="filter-btn" data-tier="6" style="border-color:#94a3b8">⚪ Tầng 6 · Edge</button>
-        <div class="sort-group"><button class="sort-btn active" data-sort="growth">📊 Theo tăng trưởng giá</button><button class="sort-btn" data-sort="cap">💰 Theo vốn hóa</button></div>
+        <div class="country-filter-bar" id="countryFilterBar">
+            <span class="country-label">Quốc gia</span>
+        </div>
+        <div class="sort-group">
+            <button class="sort-btn active" data-sort="growth">📊 Theo tăng trưởng giá</button>
+            <button class="sort-btn" data-sort="cap">💰 Theo vốn hóa</button>
+            <button class="sort-btn" data-sort="revenue" hidden>💵 Theo DT AI</button>
+        </div>
     </div>
     <div id="mainContent"><div class="loading">⏳ Đang tải dữ liệu từ máy chủ…</div></div>
     <div class="charts-row">

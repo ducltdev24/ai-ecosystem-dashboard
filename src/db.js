@@ -54,7 +54,8 @@ function initSchema(db) {
             pe            REAL,
             revenue2025   TEXT,
             ceo           TEXT,
-            business_json TEXT
+            business_json TEXT,
+            country       TEXT DEFAULT 'US'
         );
 
         CREATE TABLE IF NOT EXISTS private_tiers (
@@ -75,7 +76,8 @@ function initSchema(db) {
             round  TEXT,
             status TEXT,
             ceo    TEXT,
-            note   TEXT
+            note   TEXT,
+            country TEXT DEFAULT 'US'
         );
 
         CREATE TABLE IF NOT EXISTS model_categories (
@@ -185,7 +187,7 @@ export function getTiers(db = getDb()) {
 
 export function getCompanies(db = getDb()) {
     return db
-        .prepare("SELECT tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json FROM companies")
+        .prepare("SELECT tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json, country FROM companies")
         .all()
         .map((r) => ({
             tk: r.tk,
@@ -197,7 +199,8 @@ export function getCompanies(db = getDb()) {
             pe: r.pe,
             revenue2025: r.revenue2025,
             ceo: r.ceo,
-            business: r.business_json ? JSON.parse(r.business_json) : null
+            business: r.business_json ? JSON.parse(r.business_json) : null,
+            country: r.country || "US"
         }));
 }
 
@@ -207,8 +210,9 @@ export function getPrivateTiers(db = getDb()) {
 
 export function getPrivateCompanies(db = getDb()) {
     return db
-        .prepare("SELECT ptier, name, cat, val, arr, round, status, ceo, note FROM private_companies ORDER BY ptier, val DESC")
-        .all();
+        .prepare("SELECT ptier, name, cat, val, arr, round, status, ceo, note, country FROM private_companies ORDER BY ptier, val DESC")
+        .all()
+        .map((r) => ({ ...r, country: r.country || "US" }));
 }
 
 export function getModelCategories(db = getDb()) {
@@ -267,8 +271,9 @@ export function getFullState(db = getDb()) {
             privateTiers: getPrivateTiers(db),
             modelCategories: getModelCategories(db),
             productCategories: getProductCategories(db),
-            years: cfg.years || [2021, 2022, 2023, 2024, 2025, 2026],
-            baseYear: cfg.baseYear || 2023,
+            years: cfg.years || [2020, 2021, 2022, 2023, 2024, 2025, 2026],
+            baseYear: cfg.baseYear ?? 2020,
+            countries: cfg.countries || null,
             updatedAt: cfg.updatedAt || null
         },
         companies: getCompanies(db),

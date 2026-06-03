@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 import { getDb, getFullState } from "./db.js";
-import { seed, ensureBenchmarks, ensureCompanyBusiness } from "./seed.js";
+import { seed, ensureBenchmarks, ensureCompanyBusiness, ensureYear2020, ensureAsiaAndCountry, ensureAiRevenue } from "./seed.js";
 import { startMarketSimulation } from "./market.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -111,7 +111,12 @@ async function serveStatic(req, res, pathname) {
         }
         const data = await readFile(filePath);
         const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
-        res.writeHead(200, { "Content-Type": type, "Content-Length": data.length });
+        res.writeHead(200, {
+            "Content-Type": type,
+            "Content-Length": data.length,
+            "Cache-Control": "no-cache, must-revalidate",
+            "Last-Modified": info.mtime.toUTCString()
+        });
         res.end(data);
     } catch {
         res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
@@ -132,6 +137,18 @@ function start() {
     if (bench.added) console.log(`✅ Đã bổ sung ${bench.benchmarks} bộ benchmark cho database.`);
     const biz = ensureCompanyBusiness();
     if (biz.updated) console.log(`✅ Đã bổ sung báo cáo mô hình kinh doanh cho ${biz.updated} công ty.`);
+    const y2020 = ensureYear2020();
+    if (y2020.configUpdated || y2020.companiesPatched) {
+        console.log(`✅ Mốc tăng trưởng 2020→2026${y2020.companiesPatched ? ` · đã bổ sung năm 2020 cho ${y2020.companiesPatched} công ty` : ""}.`);
+    }
+    const asia = ensureAsiaAndCountry();
+    if (asia.listedAdded || asia.privAdded) {
+        console.log(`✅ Bổ sung châu Á: +${asia.listedAdded} niêm yết, +${asia.privAdded} tư nhân (lọc 🇨🇳🇰🇷🇯🇵).`);
+    }
+    const aiRev = ensureAiRevenue();
+    if (aiRev.listed || aiRev.priv) {
+        console.log(`✅ Doanh thu AI: cập nhật ${aiRev.listed} niêm yết, ${aiRev.priv} tư nhân.`);
+    }
 
     const market = startMarketSimulation({
         intervalMs: TICK_MS,

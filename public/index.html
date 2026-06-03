@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>AI Ecosystem Dashboard | Cập nhật tháng 6/2026</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+<div class="container">
+    <div class="hero">
+        <h1>📈 Hệ Sinh Thái AI · Log scale & Linear</h1>
+        <p>✨ Click công ty → báo cáo chi tiết | Toggle nút "Log" để xem biểu đồ tăng trưởng theo cấp số nhân</p>
+        <div class="live-bar">
+            <span class="live-badge off" id="liveBadge"><span class="live-dot"></span><span id="liveText">Đang kết nối…</span></span>
+            <span id="lastUpdated"></span>
+        </div>
+    </div>
+    <div class="stats-row" id="statsContainer"></div>
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="grid">🗂️ Dạng Tầng</button>
+        <button class="tab-btn" data-tab="growth">📈 Tăng trưởng giá %</button>
+        <button class="tab-btn" data-tab="cap">💰 Vốn hóa 2026</button>
+        <button class="tab-btn" data-tab="private">🦄 Chưa niêm yết</button>
+        <button class="tab-btn" data-tab="models">🏆 Top Model</button>
+        <button class="tab-btn" data-tab="products">🚀 Top Ứng dụng</button>
+        <button class="tab-btn" data-tab="bench">🧪 Benchmark</button>
+    </div>
+    <div class="filter-bar">
+        <button class="filter-btn active" data-tier="0">📌 Tất cả</button>
+        <button class="filter-btn" data-tier="1" style="border-color:#ef4444">🔴 Tầng 1 · Silicon</button>
+        <button class="filter-btn" data-tier="2" style="border-color:#f97316">🟠 Tầng 2 · Hạ tầng</button>
+        <button class="filter-btn" data-tier="3" style="border-color:#3b82f6">🔵 Tầng 3 · Cloud</button>
+        <button class="filter-btn" data-tier="4" style="border-color:#a855f7">🟣 Tầng 4 · Platform</button>
+        <button class="filter-btn" data-tier="5" style="border-color:#10b981">🟢 Tầng 5 · Ứng dụng</button>
+        <button class="filter-btn" data-tier="6" style="border-color:#94a3b8">⚪ Tầng 6 · Edge</button>
+        <div class="sort-group"><button class="sort-btn active" data-sort="growth">📊 Theo tăng trưởng giá</button><button class="sort-btn" data-sort="cap">💰 Theo vốn hóa</button></div>
+    </div>
+    <div id="mainContent"><div class="loading">⏳ Đang tải dữ liệu từ máy chủ…</div></div>
+    <div class="charts-row">
+        <div class="chart-card"><h3>📊 Thị phần Chip AI (2026)</h3><div class="chart-sub">Accelerator & custom ASIC</div><canvas id="chipShareChart"></canvas></div>
+        <div class="chart-card"><h3>☁️ Tăng trưởng Cloud AI (YoY Q1/2026)</h3><div class="chart-sub">Google Cloud, Azure, AWS</div><canvas id="cloudGrowthChart"></canvas></div>
+        <div class="chart-card"><h3>🦄 Định giá Unicorn GenAI 2026</h3><div class="chart-sub">Tỷ USD · Anthropic dẫn đầu (đã nộp IPO)</div><canvas id="unicornChart"></canvas></div>
+    </div>
+    <div class="section-title">🤖 Toàn cảnh Model & Ứng dụng AI</div>
+    <div class="section-sub">Trực quan hóa dữ liệu từ tab <b>🏆 Top Model</b> & <b>🚀 Top Ứng dụng</b> · cập nhật 6/2026</div>
+    <div class="charts-row">
+        <div class="chart-card"><h3>🌍 Model & Ứng dụng theo quốc gia</h3><div class="chart-sub">Số sản phẩm dẫn đầu: 🇺🇸 vs 🇨🇳 vs khác</div><canvas id="countryChart"></canvas></div>
+        <div class="chart-card"><h3>🧠 Top LLM · AA Intelligence Index</h3><div class="chart-sub">Điểm trí tuệ tổng hợp (cao hơn = mạnh hơn)</div><canvas id="llmIndexChart"></canvas></div>
+        <div class="chart-card"><h3>💬 Chatbot phổ biến nhất · MAU</h3><div class="chart-sub">Triệu người dùng hàng tháng (mọi bề mặt)</div><canvas id="chatMauChart"></canvas></div>
+        <div class="chart-card"><h3>💻 Thị phần công cụ Coding AI</h3><div class="chart-sub">% lập trình viên sử dụng (2026)</div><canvas id="codeShareChart"></canvas></div>
+    </div>
+    <div id="legendContainer"></div>
+    <footer>📊 Dữ liệu lưu trong SQLite, phục vụ qua Node.js. Giá năm hiện tại được cập nhật real-time qua SSE (mô phỏng nhịp thị trường). Trong modal, nhấn nút "Log" / "Linear" để chuyển đổi thang đo biểu đồ.</footer>
+</div>
+<div id="companyModal" class="modal-overlay"><div class="modal-content"><button class="modal-close" id="modalCloseBtn">&times;</button><div id="modalBody"></div></div></div>
+<script src="./js/app.js"></script>
+</body>
+</html>

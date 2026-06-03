@@ -1,0 +1,19 @@
+services:
+  dashboard:
+    build: .
+    image: ai-ecosystem-dashboard:latest
+    container_name: ai-ecosystem-dashboard
+    ports:
+      - "5500:5500"
+    environment:
+      PORT: 5500
+      HOST: 0.0.0.0
+      DB_PATH: /app/data/dashboard.db
+      TICK_MS: 5000
+    volumes:
+      # Lưu file SQLite ra ngoài để dữ liệu không mất khi rebuild container.
+      - dashboard-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  dashboard-data:

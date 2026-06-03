@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build / cache
+dist/
+.cache/
+
+# SQLite database (được tạo lúc chạy / seed)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Logs
+*.log

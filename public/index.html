@@ -19,15 +19,34 @@
 </head>
 <body>
 <div class="container">
-    <div class="hero">
-        <h1>📈 Hệ Sinh Thái AI · Log scale & Linear</h1>
-        <p>✨ Click công ty → báo cáo chi tiết | Toggle nút "Log" để xem biểu đồ tăng trưởng theo cấp số nhân</p>
-        <div class="live-bar">
-            <span class="live-badge off" id="liveBadge"><span class="live-dot"></span><span id="liveText">Đang kết nối…</span></span>
-            <span id="lastUpdated"></span>
-            <button class="theme-toggle" id="themeToggle" title="Chuyển giao diện sáng/tối"><span id="themeIcon">🌙</span><span id="themeLabel">Tối</span></button>
+    <header class="dashboard-header">
+        <div class="dashboard-header-top">
+            <div class="dashboard-brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <span class="brand-mark-layer"></span>
+                    <span class="brand-mark-layer"></span>
+                    <span class="brand-mark-layer"></span>
+                </div>
+                <div class="brand-copy">
+                    <p class="brand-eyebrow">AI Ecosystem · Tháng 6/2026</p>
+                    <h1>Hệ sinh thái AI</h1>
+                    <p class="brand-desc">Niêm yết & unicorn · doanh thu mảng AI · model & ứng dụng · lọc theo quốc gia</p>
+                </div>
+            </div>
+            <div class="dashboard-actions">
+                <span class="live-badge off" id="liveBadge"><span class="live-dot"></span><span id="liveText">Đang kết nối…</span></span>
+                <span class="header-meta" id="lastUpdated"></span>
+                <button type="button" class="theme-toggle" id="themeToggle" title="Chuyển giao diện sáng/tối">
+                    <span id="themeIcon">🌙</span><span id="themeLabel">Tối</span>
+                </button>
+            </div>
         </div>
-    </div>
+        <ul class="dashboard-hints">
+            <li><span class="hint-icon">◎</span> Click công ty → báo cáo chi tiết & biểu đồ</li>
+            <li><span class="hint-icon">∿</span> Trong modal: nút <kbd>Log</kbd> / <kbd>Linear</kbd> cho vốn hóa & giá</li>
+            <li><span class="hint-icon">🌐</span> Lọc 🇺🇸 🇪🇺 🇨🇳 … — stats & biểu đồ đồng bộ</li>
+        </ul>
+    </header>
     <div class="stats-row" id="statsContainer"></div>
     <div class="tabs">
         <button class="tab-btn active" data-tab="grid">🗂️ Dạng Tầng</button>
@@ -57,14 +76,14 @@
     </div>
     <div id="mainContent"><div class="loading">⏳ Đang tải dữ liệu từ máy chủ…</div></div>
     <div class="charts-row">
-        <div class="chart-card"><h3>📊 Thị phần Chip AI (2026)</h3><div class="chart-sub">Accelerator & custom ASIC</div><canvas id="chipShareChart"></canvas></div>
-        <div class="chart-card"><h3>☁️ Tăng trưởng Cloud AI (YoY Q1/2026)</h3><div class="chart-sub">Google Cloud, Azure, AWS</div><canvas id="cloudGrowthChart"></canvas></div>
-        <div class="chart-card"><h3>🦄 Định giá Unicorn GenAI 2026</h3><div class="chart-sub">Tỷ USD · Anthropic dẫn đầu (đã nộp IPO)</div><canvas id="unicornChart"></canvas></div>
+        <div class="chart-card"><h3>📊 Thị phần Chip AI (2026)</h3><div class="chart-sub">Theo vốn hóa tầng silicon · lọc quốc gia</div><canvas id="chipShareChart"></canvas></div>
+        <div class="chart-card"><h3>☁️ Tăng trưởng Cloud AI (YoY Q1/2026)</h3><div class="chart-sub">Hyperscaler / cloud theo vùng</div><canvas id="cloudGrowthChart"></canvas></div>
+        <div class="chart-card"><h3>🦄 Định giá Unicorn GenAI 2026</h3><div class="chart-sub">Từ danh sách 🦄 · tỷ USD</div><canvas id="unicornChart"></canvas></div>
     </div>
     <div class="section-title">🤖 Toàn cảnh Model & Ứng dụng AI</div>
-    <div class="section-sub">Trực quan hóa dữ liệu từ tab <b>🏆 Top Model</b> & <b>🚀 Top Ứng dụng</b> · cập nhật 6/2026</div>
+    <div class="section-sub">Trực quan hóa từ tab <b>🏆 Top Model</b> & <b>🚀 Top Ứng dụng</b> · đồng bộ lọc quốc gia · 6/2026</div>
     <div class="charts-row">
-        <div class="chart-card"><h3>🌍 Model & Ứng dụng theo quốc gia</h3><div class="chart-sub">Số sản phẩm dẫn đầu: 🇺🇸 vs 🇨🇳 vs khác</div><canvas id="countryChart"></canvas></div>
+        <div class="chart-card"><h3>🌍 Model & Ứng dụng theo quốc gia</h3><div class="chart-sub">🇺🇸 · 🇨🇳 · 🇪🇺 · 🇯🇵 · 🇰🇷 · 🇹🇼</div><canvas id="countryChart"></canvas></div>
         <div class="chart-card"><h3>🧠 Top LLM · AA Intelligence Index</h3><div class="chart-sub">Điểm trí tuệ tổng hợp (cao hơn = mạnh hơn)</div><canvas id="llmIndexChart"></canvas></div>
         <div class="chart-card"><h3>💬 Chatbot phổ biến nhất · MAU</h3><div class="chart-sub">Triệu người dùng hàng tháng (mọi bề mặt)</div><canvas id="chatMauChart"></canvas></div>
         <div class="chart-card"><h3>💻 Thị phần công cụ Coding AI</h3><div class="chart-sub">% lập trình viên sử dụng (2026)</div><canvas id="codeShareChart"></canvas></div>

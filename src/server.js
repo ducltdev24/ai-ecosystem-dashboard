@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 import { getDb, getFullState } from "./db.js";
-import { seed, ensureBenchmarks, ensureCompanyBusiness, ensureYear2020, ensureAsiaAndCountry, ensureAiRevenue } from "./seed.js";
+import { seed, ensureBenchmarks, ensureCompanyBusiness, ensureYear2020, ensureAsiaAndCountry, ensureAiRevenue, ensureCatalogExtras } from "./seed.js";
 import { startMarketSimulation } from "./market.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -148,6 +148,10 @@ function start() {
     const aiRev = ensureAiRevenue();
     if (aiRev.listed || aiRev.priv) {
         console.log(`✅ Doanh thu AI: cập nhật ${aiRev.listed} niêm yết, ${aiRev.priv} tư nhân.`);
+    }
+    const catalog = ensureCatalogExtras();
+    if (catalog.modelsAdded || catalog.productsAdded) {
+        console.log(`✅ Catalog: +${catalog.modelsAdded} model, +${catalog.productsAdded} ứng dụng.`);
     }
 
     const market = startMarketSimulation({

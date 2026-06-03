@@ -153,7 +153,8 @@ export const modelsData = [
     { cat: "llm", rank: 7, name: "Grok 4.3", org: "xAI", flag: "🇺🇸", metric: "Chuyên multi-agent", open: false, note: "Tối ưu quy trình nhiều tác tử." },
     { cat: "llm", rank: 8, name: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", metric: "BenchLM 83", open: true, note: "Lab Trung Quốc, huấn luyện trên chip Huawei Ascend." },
     { cat: "llm", rank: 9, name: "Qwen 3.5 Max", org: "Alibaba", flag: "🇨🇳", metric: "Arena Elo 1465", open: true, note: "Họ model tải nhiều nhất Hugging Face (0.6B–397B)." },
-    { cat: "llm", rank: 10, name: "Mistral 3", org: "Mistral AI", flag: "🇫🇷", metric: "Open-weights", open: true, note: "Lab nền tảng hàng đầu châu Âu." },
+    { cat: "llm", rank: 10, name: "Mistral 3", org: "Mistral AI", flag: "🇫🇷", metric: "AA Index 48", open: true, note: "Lab nền tảng hàng đầu châu Âu." },
+    { cat: "llm", rank: 11, name: "Pangu 5.0", org: "Huawei", flag: "🇨🇳", metric: "BenchLM 80", open: false, note: "LLM doanh nghiệp & cloud; huấn luyện trên Ascend." },
     { cat: "code", rank: 1, name: "Claude Opus 4.8", org: "Anthropic", flag: "🇺🇸", metric: "SWE-bench Pro 69.2%", open: false, note: "First-pass correctness cao nhất, đa file phức tạp." },
     { cat: "code", rank: 2, name: "GLM-5.1", org: "Zhipu / Z.ai", flag: "🇨🇳", metric: "SWE-bench Pro 58.4%", open: true, note: "Open-weight dẫn đầu SWE-bench Pro, vượt GPT-5.4." },
     { cat: "code", rank: 3, name: "GPT-5.5 Codex", org: "OpenAI", flag: "🇺🇸", metric: "Terminal-Bench 78.2%", open: false, note: "Vô địch tự động hóa terminal/CLI, nhanh & gọn token." },
@@ -205,6 +206,8 @@ export const productsData = [
     { cat: "chat", rank: 5, name: "DeepSeek", org: "DeepSeek", flag: "🇨🇳", metric: "~97–139M MAU", note: "Chatbot TQ phổ biến nhất, miễn phí & chi phí rất thấp." },
     { cat: "chat", rank: 6, name: "Claude", org: "Anthropic", flag: "🇺🇸", metric: "~30M MAU", note: "Thiên enterprise, coding & phân tích văn bản dài; doanh thu mobile tăng mạnh." },
     { cat: "chat", rank: 7, name: "Grok", org: "xAI", flag: "🇺🇸", metric: "20–35M MAU", note: "Tích hợp trong mạng X (Twitter)." },
+    { cat: "chat", rank: 8, name: "Doubao", org: "ByteDance", flag: "🇨🇳", metric: "~120M MAU", note: "Trợ lý Doubao/TikTok; tăng nhanh tại Trung Quốc." },
+    { cat: "chat", rank: 9, name: "ERNIE Bot", org: "Baidu", flag: "🇨🇳", metric: "~80M MAU", note: "Ứng dụng Ernie; tích hợp search Baidu." },
     { cat: "search", rank: 1, name: "Perplexity", org: "Perplexity", flag: "🇺🇸", metric: "~22–78M MAU", note: "Tìm kiếm AI có trích dẫn nguồn, tương tác cao mỗi phiên." },
     { cat: "search", rank: 2, name: "Google AI Mode / Overviews", org: "Google", flag: "🇺🇸", metric: "Tỷ user", note: "AI tóm tắt ngay trong Google Search." },
     { cat: "search", rank: 3, name: "ChatGPT Search", org: "OpenAI", flag: "🇺🇸", metric: "Tích hợp ChatGPT", note: "Tìm kiếm web thời gian thực trong ChatGPT." },
@@ -246,12 +249,12 @@ export const productsData = [
 
 // Dữ liệu cho các biểu đồ phụ (phần tổng quan dưới trang)
 export const SECONDARY_CHARTS = {
-    chipShare: { labels: ["NVIDIA GPU", "Broadcom ASIC", "AMD GPU", "Others"], data: [68, 18, 10, 4] },
-    cloudGrowth: { labels: ["Google Cloud", "Azure", "AWS"], data: [63, 40, 28] },
-    unicorn: { labels: ["Anthropic", "OpenAI", "xAI", "Databricks"], data: [965, 852, 250, 134] },
-    llmIndex: { labels: ["Opus 4.8", "GPT-5.5", "Gemini 3.1", "Kimi K2.6 🇨🇳", "DeepSeek V4 🇨🇳"], data: [61.4, 60.2, 57.2, 54, 52] },
-    chatMau: { labels: ["Meta AI", "Gemini", "ChatGPT", "Copilot", "DeepSeek 🇨🇳", "Claude", "Grok"], data: [1000, 575, 400, 320, 118, 30, 28] },
-    codeShare: { labels: ["Cursor 31%", "GitHub Copilot 24%", "Claude Code 22%", "Windsurf 8%", "JetBrains AI 4%", "Khác 11%"], data: [31, 24, 22, 8, 4, 11] }
+    chipShare: { labels: ["NVIDIA", "Broadcom", "AMD", "Huawei Ascend", "Khác"], data: [62, 17, 9, 8, 4] },
+    cloudGrowth: { labels: ["Google Cloud", "Azure", "AWS", "Alibaba Cloud"], data: [63, 40, 28, 32] },
+    unicorn: { labels: ["Anthropic", "OpenAI", "ByteDance", "xAI", "Huawei"], data: [965, 852, 268, 250, 95] },
+    llmIndex: { labels: ["Opus 4.8", "GPT-5.5", "Gemini 3.1", "Kimi K2.6", "DeepSeek V4"], data: [61.4, 60.2, 57.2, 54, 52] },
+    chatMau: { labels: ["Meta AI", "Gemini", "ChatGPT", "Copilot", "DeepSeek", "Doubao", "Claude"], data: [1000, 575, 400, 320, 130, 120, 30] },
+    codeShare: { labels: ["Cursor", "GitHub Copilot", "Claude Code", "Qwen Coder", "DeepSeek", "Khác"], data: [31, 24, 22, 9, 7, 7] }
 };
 
 // ======= ĐÁNH GIÁ HIỆU SUẤT BENCHMARK CỦA CÁC MODEL (6/2026) =======

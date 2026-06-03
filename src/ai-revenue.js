@@ -68,6 +68,7 @@ export const PRIVATE_AI_ARR = {
     "Anthropic": "$47B",
     "xAI": "$2.5B",
     "Moonshot AI": "$1.2B",
+    "Huawei": "$16B",
     "DeepSeek": "$2.5B",
     "Zhipu AI": "$0.4B",
     "MiniMax": "$0.7B",

@@ -12,13 +12,23 @@ let BASE_YEAR = 2020;
 let CUR = 2026; // năm hiện tại (mới nhất) — dữ liệu được cập nhật theo thời gian
 
 // Bảng màu cho các biểu đồ phụ (khớp thiết kế gốc)
-const CHART_COLORS = {
-    chipShare: ['#76b900', '#f97316', '#ef4444', '#64748b'],
-    cloudGrowth: ['#3b82f6', '#6366f1', '#f59e0b'],
-    unicorn: ['#d97706', '#10b981', '#3b82f6', '#ef4444'],
-    llmIndex: ['#d97706', '#10b981', '#3b82f6', '#ef4444', '#ef4444'],
-    chatMau: ['#0ea5e9', '#3b82f6', '#10b981', '#6366f1', '#ef4444', '#d97706', '#64748b'],
-    codeShare: ['#8b5cf6', '#3b82f6', '#d97706', '#10b981', '#f59e0b', '#64748b']
+const CHART_PALETTE = ['#76b900', '#f97316', '#ef4444', '#ec4899', '#3b82f6', '#6366f1', '#10b981', '#f59e0b', '#8b5cf6', '#64748b'];
+
+const CLOUD_GROWTH_BY_COUNTRY = {
+    ALL: { labels: ["Google Cloud", "Azure", "AWS", "Alibaba Cloud"], data: [63, 40, 28, 32] },
+    US: { labels: ["Google Cloud", "Azure", "AWS", "Oracle OCI"], data: [63, 40, 28, 45] },
+    CN: { labels: ["Alibaba Cloud", "Tencent Cloud", "Baidu AI Cloud"], data: [38, 28, 22] },
+    EU: { labels: ["SAP BTP", "OVHcloud", "Scaleway"], data: [30, 22, 18] },
+    KR: { labels: ["Naver Cloud", "KT Cloud"], data: [35, 20] },
+    JP: { labels: ["SoftBank / SB Cloud", "NTT Cloud"], data: [25, 18] },
+    TW: { labels: ["TSMC ecosystem", "MediaTek edge AI"], data: [22, 15] }
+};
+
+const CODE_SHARE_BY_COUNTRY = {
+    ALL: { labels: ["Cursor", "GitHub Copilot", "Claude Code", "Qwen Coder", "DeepSeek", "Khác"], data: [31, 24, 22, 9, 7, 7] },
+    US: { labels: ["Cursor", "GitHub Copilot", "Claude Code", "Windsurf", "Replit", "Khác"], data: [31, 24, 22, 8, 6, 9] },
+    CN: { labels: ["Qwen Coder", "DeepSeek", "Kimi Code", "GitHub Copilot", "Cursor", "Khác"], data: [28, 22, 18, 14, 10, 8] },
+    EU: { labels: ["GitHub Copilot", "Cursor", "JetBrains AI", "Mistral dev", "Khác"], data: [32, 26, 12, 8, 22] }
 };
 
 function calcGrowthPrice(c) { let b = c.price[BASE_YEAR], cur = c.price[CUR]; if (!b || !cur) return null; return Math.round((cur - b) / b * 100); }
@@ -582,8 +592,221 @@ function renderCountryBar() {
         currentCountry = btn.getAttribute("data-country");
         renderStats();
         renderLegend();
+        refreshSecondaryCharts();
         refreshMain();
     }));
+}
+
+function flagToRegion(flag) {
+    if (flag === "🇨🇳") return "CN";
+    if (flag === "🇺🇸") return "US";
+    if (["🇫🇷", "🇩🇪", "🇬🇧", "🇪🇺"].includes(flag)) return "EU";
+    if (flag === "🇯🇵") return "JP";
+    if (flag === "🇰🇷") return "KR";
+    if (flag === "🇹🇼") return "TW";
+    return "OTHER";
+}
+
+function itemMatchesCountry(flag) {
+    if (!currentCountry || currentCountry === "ALL") return true;
+    return flagToRegion(flag) === currentCountry;
+}
+
+function parseFirstNumber(str) {
+    if (!str) return null;
+    const m = String(str).replace(/,/g, "").match(/([\d.]+)\s*([MB])?/i);
+    if (!m) return null;
+    let n = parseFloat(m[1]);
+    if (m[2] === "B") n *= 1000;
+    return n;
+}
+
+function parseLlmScore(metric, rank) {
+    const aa = metric?.match(/AA Index\s*([\d.]+)/i);
+    if (aa) return parseFloat(aa[1]);
+    const bench = metric?.match(/BenchLM\s*([\d.]+)/i);
+    if (bench) return parseFloat(bench[1]) * 0.65;
+    return Math.max(40, 62 - (rank || 5) * 2);
+}
+
+function setChartHint(canvasId, text) {
+    const sub = document.getElementById(canvasId)?.closest(".chart-card")?.querySelector(".chart-sub");
+    if (sub) sub.textContent = text;
+}
+
+function buildChipShareData() {
+    const chips = filterListed(companies).filter(c => c.tier === 1 && (c.cap[CUR] || 0) > 0);
+    if (chips.length >= 2) {
+        const total = chips.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+        const top = [...chips].sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0)).slice(0, 5);
+        const rest = total - top.reduce((s, c) => s + (c.cap[CUR] || 0), 0);
+        const labels = top.map(c => c.tk);
+        const data = top.map(c => Math.round(((c.cap[CUR] || 0) / total) * 100));
+        if (rest > 0 && chips.length > top.length) {
+            labels.push("Khác");
+            data.push(Math.max(1, Math.round((rest / total) * 100)));
+        }
+        return { labels, data, hint: `Vốn hóa T1 · ${chips.length} mã · ${getCountryLabel(currentCountry)}` };
+    }
+    const sc = SECONDARY_CHARTS.chipShare;
+    return { labels: sc?.labels || [], data: sc?.data || [], hint: "Thị phần accelerator & ASIC (toàn cầu)" };
+}
+
+function buildUnicornData() {
+    const list = filterPrivateList(privateCompanies).filter(c => c.val).sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 5);
+    if (list.length) {
+        return {
+            labels: list.map(c => c.name),
+            data: list.map(c => c.val),
+            hint: `Định giá tỷ USD · top ${list.length} unicorn · ${getCountryLabel(currentCountry)}`
+        };
+    }
+    const sc = SECONDARY_CHARTS.unicorn;
+    return { labels: sc?.labels || [], data: sc?.data || [], hint: "Định giá GenAI (toàn cầu)" };
+}
+
+function buildCountryModelData() {
+    const items = [...modelsData, ...productsData];
+    const counts = { US: 0, CN: 0, EU: 0, JP: 0, KR: 0, TW: 0, OTHER: 0 };
+    for (const x of items) {
+        const r = flagToRegion(x.flag);
+        if (counts[r] != null) counts[r]++;
+        else counts.OTHER++;
+    }
+    const regions = [
+        ["US", "🇺🇸 Mỹ", "#3b82f6"],
+        ["CN", "🇨🇳 Trung Quốc", "#ef4444"],
+        ["EU", "🇪🇺 Châu Âu", "#a855f7"],
+        ["JP", "🇯🇵 Nhật", "#f97316"],
+        ["KR", "🇰🇷 Hàn Quốc", "#10b981"],
+        ["TW", "🇹🇼 Đài Loan", "#38bdf8"],
+        ["OTHER", "🌐 Khác", "#94a3b8"]
+    ];
+    let rows = regions.map(([id, label, color]) => ({ id, label: `${label} (${counts[id]})`, n: counts[id], color }));
+    if (currentCountry && currentCountry !== "ALL") {
+        rows = rows.filter(r => r.id === currentCountry || r.id === "OTHER");
+    } else {
+        rows = rows.filter(r => r.n > 0);
+    }
+    return {
+        labels: rows.map(r => r.label),
+        data: rows.map(r => r.n),
+        colors: rows.map(r => r.color),
+        hint: `Top model & ứng dụng · ${items.length} mục trong dashboard`
+    };
+}
+
+function buildLlmIndexData() {
+    let llms = modelsData.filter(m => m.cat === "llm" && itemMatchesCountry(m.flag)).sort((a, b) => a.rank - b.rank);
+    if (!llms.length) llms = modelsData.filter(m => m.cat === "llm").sort((a, b) => a.rank - b.rank).slice(0, 5);
+    else llms = llms.slice(0, 6);
+    return {
+        labels: llms.map(m => `${m.name} ${m.flag}`),
+        data: llms.map(m => parseLlmScore(m.metric, m.rank)),
+        hint: "Điểm AA / BenchLM · tab 🏆 Top Model"
+    };
+}
+
+function buildChatMauData() {
+    let chats = productsData.filter(p => p.cat === "chat" && itemMatchesCountry(p.flag))
+        .sort((a, b) => a.rank - b.rank);
+    if (!chats.length) chats = productsData.filter(p => p.cat === "chat").sort((a, b) => a.rank - b.rank).slice(0, 7);
+    else chats = chats.slice(0, 7);
+    const labels = chats.map(c => `${c.name} ${c.flag}`);
+    const data = chats.map(c => parseFirstNumber(c.metric) || 10);
+    return { labels, data, hint: "MAU triệu · tab 🚀 Top Ứng dụng · chat" };
+}
+
+function buildCodeShareData() {
+    const preset = CODE_SHARE_BY_COUNTRY[currentCountry] || CODE_SHARE_BY_COUNTRY.ALL;
+    const sc = SECONDARY_CHARTS.codeShare;
+    return {
+        labels: preset?.labels || sc?.labels || [],
+        data: preset?.data || sc?.data || [],
+        hint: "% dev sử dụng (ước tính 6/2026)"
+    };
+}
+
+let secondaryChartInstances = {};
+
+function destroySecondaryCharts() {
+    for (const ch of Object.values(secondaryChartInstances)) ch?.destroy();
+    secondaryChartInstances = {};
+}
+
+function upsertChart(canvasId, type, labels, data, colors, options = {}) {
+    const el = document.getElementById(canvasId);
+    if (!el) return;
+    secondaryChartInstances[canvasId]?.destroy();
+    const palette = colors || CHART_PALETTE;
+    secondaryChartInstances[canvasId] = new Chart(el, {
+        type,
+        data: { labels, datasets: [{ label: options.label || "", data, backgroundColor: palette.slice(0, labels.length) }] },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: options.legend || "bottom", labels: { color: "#94a3b8", font: { size: type === "doughnut" ? 9 : 10 } } }, ...options.plugins },
+            ...options.chartOptions
+        }
+    });
+}
+
+function refreshSecondaryCharts() {
+    if (!SECONDARY_CHARTS || typeof Chart === "undefined") return;
+    destroySecondaryCharts();
+
+    const chip = buildChipShareData();
+    upsertChart("chipShareChart", "doughnut", chip.labels, chip.data, null, { legend: "bottom" });
+    setChartHint("chipShareChart", chip.hint);
+
+    const cloud = CLOUD_GROWTH_BY_COUNTRY[currentCountry] || CLOUD_GROWTH_BY_COUNTRY.ALL;
+    upsertChart("cloudGrowthChart", "bar", cloud.labels, cloud.data, CHART_PALETTE.slice(2, 6), {
+        label: "YoY Q1/2026 (%)",
+        legend: "bottom",
+        plugins: { legend: { display: false } },
+        chartOptions: { scales: { x: { ticks: { color: "#94a3b8", font: { size: 9 } } }, y: { ticks: { color: "#94a3b8" } } } }
+    });
+    setChartHint("cloudGrowthChart", `Tăng trưởng cloud AI · ${getCountryLabel(currentCountry)}`);
+
+    const uni = buildUnicornData();
+    upsertChart("unicornChart", "bar", uni.labels, uni.data, CHART_PALETTE.slice(0, 5), {
+        label: "Định giá (tỷ USD)",
+        plugins: { legend: { display: false } },
+        chartOptions: { scales: { x: { ticks: { color: "#94a3b8", font: { size: 8 } } }, y: { ticks: { color: "#94a3b8" } } } }
+    });
+    setChartHint("unicornChart", uni.hint);
+
+    const country = buildCountryModelData();
+    upsertChart("countryChart", "doughnut", country.labels, country.data, country.colors, { legend: "bottom" });
+    setChartHint("countryChart", country.hint);
+
+    const llm = buildLlmIndexData();
+    upsertChart("llmIndexChart", "bar", llm.labels, llm.data, CHART_PALETTE.slice(0, 6), {
+        plugins: { legend: { display: false } },
+        chartOptions: { indexAxis: "y", scales: { x: { min: 40, ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#cbd5e1", font: { size: 10 } } } } }
+    });
+    setChartHint("llmIndexChart", llm.hint);
+
+    const chat = buildChatMauData();
+    upsertChart("chatMauChart", "bar", chat.labels, chat.data, CHART_PALETTE.slice(0, 7), {
+        label: "MAU (triệu)",
+        plugins: { legend: { display: false } },
+        chartOptions: { scales: { x: { ticks: { color: "#94a3b8", font: { size: 8 } } }, y: { ticks: { color: "#94a3b8" } } } }
+    });
+    setChartHint("chatMauChart", chat.hint);
+
+    const code = buildCodeShareData();
+    upsertChart("codeShareChart", "doughnut", code.labels, code.data, null, { legend: "bottom" });
+    setChartHint("codeShareChart", code.hint);
+
+    const regionLabel = getCountryLabel(currentCountry);
+    const sectionSub = document.querySelector(".section-sub");
+    if (sectionSub) {
+        sectionSub.innerHTML = `Trực quan hóa từ tab <b>🏆 Top Model</b> & <b>🚀 Top Ứng dụng</b> · lọc <b>${regionLabel}</b> · cập nhật 6/2026`;
+    }
+}
+
+function initSecondaryCharts() {
+    refreshSecondaryCharts();
 }
 
 function renderLegend() {
@@ -596,25 +819,6 @@ function renderLegend() {
     }
     html += `</div>`;
     document.getElementById("legendContainer").innerHTML = html;
-}
-
-let secondaryInited = false;
-function initSecondaryCharts() {
-    if (secondaryInited) return;
-    secondaryInited = true;
-    const sc = SECONDARY_CHARTS;
-    if (sc.chipShare) new Chart(document.getElementById("chipShareChart"), { type: 'doughnut', data: { labels: sc.chipShare.labels, datasets: [{ data: sc.chipShare.data, backgroundColor: CHART_COLORS.chipShare }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8' } } } } });
-    if (sc.cloudGrowth) new Chart(document.getElementById("cloudGrowthChart"), { type: 'bar', data: { labels: sc.cloudGrowth.labels, datasets: [{ label: 'YoY Q1/2026 (%)', data: sc.cloudGrowth.data, backgroundColor: CHART_COLORS.cloudGrowth }] }, options: { responsive: true } });
-    if (sc.unicorn) new Chart(document.getElementById("unicornChart"), { type: 'bar', data: { labels: sc.unicorn.labels, datasets: [{ label: 'Định giá (tỷ USD)', data: sc.unicorn.data, backgroundColor: CHART_COLORS.unicorn }] }, options: { responsive: true } });
-
-    const allItems = [...modelsData, ...productsData];
-    const usN = allItems.filter(x => x.flag === "🇺🇸").length;
-    const cnN = allItems.filter(x => x.flag === "🇨🇳").length;
-    const otherN = allItems.length - usN - cnN;
-    new Chart(document.getElementById("countryChart"), { type: 'doughnut', data: { labels: [`🇺🇸 Mỹ (${usN})`, `🇨🇳 Trung Quốc (${cnN})`, `🌐 Khác (${otherN})`], datasets: [{ data: [usN, cnN, otherN], backgroundColor: ['#3b82f6', '#ef4444', '#94a3b8'] }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } } } } });
-    if (sc.llmIndex) new Chart(document.getElementById("llmIndexChart"), { type: 'bar', data: { labels: sc.llmIndex.labels, datasets: [{ label: 'AA Index', data: sc.llmIndex.data, backgroundColor: CHART_COLORS.llmIndex }] }, options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { min: 45, ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#cbd5e1', font: { size: 10 } } } } } });
-    if (sc.chatMau) new Chart(document.getElementById("chatMauChart"), { type: 'bar', data: { labels: sc.chatMau.labels, datasets: [{ label: 'MAU (triệu)', data: sc.chatMau.data, backgroundColor: CHART_COLORS.chatMau }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', font: { size: 9 } } }, y: { ticks: { color: '#94a3b8' } } } } });
-    if (sc.codeShare) new Chart(document.getElementById("codeShareChart"), { type: 'doughnut', data: { labels: sc.codeShare.labels, datasets: [{ data: sc.codeShare.data, backgroundColor: CHART_COLORS.codeShare }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 9 } } } } } });
 }
 
 function renderBenchmarks() {
@@ -770,7 +974,7 @@ function setLastUpdated(iso) {
     const el = document.getElementById("lastUpdated");
     if (!el || !iso) return;
     const d = new Date(iso);
-    el.textContent = `· Cập nhật lúc ${d.toLocaleTimeString("vi-VN")}`;
+    el.textContent = `Cập nhật ${d.toLocaleTimeString("vi-VN")}`;
 }
 
 function flashChanges(changes) {

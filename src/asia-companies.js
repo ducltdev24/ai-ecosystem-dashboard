@@ -30,6 +30,7 @@ export const asiaListedCompanies = [
 ];
 
 export const asiaPrivateCompanies = [
+    { country: "CN", ptier: 1, name: "Huawei", cat: "Ascend · Pangu · Huawei Cloud", val: 95, arr: "$16B", round: "ESOP · không niêm yết", status: "Tư nhân", ceo: "Ren Zhengfei", note: "Chip Ascend 910/910C, LLM Pangu, Cloud & ModelArts; hạ tầng AI thay thế GPU Mỹ tại Trung Quốc." },
     { country: "CN", ptier: 1, name: "DeepSeek", cat: "Frontier lab · V4 / R1", val: 32, arr: "$2.5B", round: "Series C (đàm phán 2026)", status: "Tư nhân", ceo: "Liang Wenfeng", note: "Mô hình mở & API giá rẻ; DeepSeek V4/R1 dẫn benchmark coding/toán; chat phổ biến TQ." },
     { country: "CN", ptier: 1, name: "ByteDance", cat: "Mô hình & ứng dụng · Doubao", val: 268, arr: "$155B", round: "Nội bộ · đàm phán IPO", status: "Tư nhân", ceo: "Liang Rubo", note: "TikTok, Doubao LLM, Seedance; doanh thu quảng cáo + subscription." },
     { country: "CN", ptier: 1, name: "Moonshot AI", cat: "Frontier lab · Kimi K2", val: 43, arr: "$1.2B", round: "Series C (2026)", status: "Tư nhân", ceo: "Yang Zhilin", note: "Kimi agentic; open model top-tier SWE-bench." },

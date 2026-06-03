@@ -1,29 +1,43 @@
 # AI Ecosystem Dashboard
 
-Dashboard trực quan hóa **hệ sinh thái AI** (cập nhật tháng 6/2026): công ty niêm yết theo tầng, công ty chưa niêm yết (unicorn), bảng xếp hạng top model và top ứng dụng AI theo từng lĩnh vực — bao gồm cả model/sản phẩm từ Trung Quốc.
+Dashboard trực quan hóa **hệ sinh thái AI** (cập nhật tháng 6/2026): công ty niêm yết & unicorn theo tầng lĩnh vực, **lọc theo quốc gia** (Mỹ, châu Âu, Trung Quốc, Hàn Quốc, Nhật Bản, Đài Loan), doanh thu **chỉ mảng AI**, bảng xếp hạng model/ứng dụng và benchmark.
 
-Phiên bản **2.0**: từ một trang tĩnh, dự án đã trở thành ứng dụng **Node.js hoàn chỉnh** với:
+Ứng dụng **Node.js** (không cần `npm install` để chạy cơ bản):
 
-- **Backend Node.js (thuần built-in, không cần `npm install`)** phục vụ frontend tĩnh + REST API.
-- **Cơ sở dữ liệu SQLite** (module `node:sqlite` tích hợp trong Node 22) lưu toàn bộ dữ liệu.
-- **Real-time qua SSE (Server-Sent Events)**: máy chủ mô phỏng "nhịp thị trường", cập nhật giá & vốn hóa năm hiện tại liên tục và đẩy về trình duyệt → **các tab tự cập nhật theo thời gian** kèm hiệu ứng nhấp nháy xanh/đỏ.
-- **Docker + docker-compose** để chạy gọn trong container, dữ liệu SQLite lưu ở volume.
+- **SQLite** (`node:sqlite`, Node ≥ 22.5) — dữ liệu chính sau lần seed đầu.
+- **REST** `GET /api/state` + **SSE** `GET /api/stream` — giá/vốn hóa năm hiện tại mô phỏng real-time (mean-reversion về giá seed).
+- **Docker / docker-compose** tùy chọn.
+
+## Tính năng nổi bật
+
+- **6 tầng** công ty niêm yết (Silicon → Edge) + **6 tầng** unicorn (Frontier lab → Robotics).
+- **Lọc quốc gia** trên stats, bảng dữ liệu, legend và biểu đồ phụ (đồng bộ một nút).
+- **~57+ mã niêm yết**, gồm Mỹ, **châu Á** (CN/KR/JP/TW), **châu Âu** (ASML, SAP, Mistral ecosystem…).
+- **Unicorn** gồm DeepSeek, Huawei, ByteDance, Mistral, Anthropic, v.v.
+- Tab **💵 Doanh thu AI** — FY2025 niêm yết + ARR tư nhân (ước tính mảng AI, không phải tổng doanh thu tập đoàn).
+- Tab **📈 Vốn hóa & Tăng trưởng** — gộp xếp hạng tăng trưởng giá & vốn hóa.
+- **Thẻ tổng quan** có tooltip chi tiết, cập nhật theo vùng lọc.
+- **Giao diện sáng/tối**, modal báo cáo kinh doanh, biểu đồ Log/Linear trong modal.
+- **Benchmark** 6 bộ + timeline tiến hóa model.
 
 ## Cấu trúc thư mục
 
 ```
 ai-ecosystem-dashboard/
 ├── src/
-│   ├── server.js        # HTTP server: phục vụ tĩnh + REST API + SSE
-│   ├── db.js            # Kết nối SQLite, schema, truy vấn
-│   ├── seed.js          # Gieo dữ liệu vào SQLite (tự chạy lần đầu)
-│   ├── seed-data.js     # Dữ liệu gốc (companies, model, ứng dụng…)
-│   └── market.js        # Mô phỏng cập nhật giá theo thời gian
-├── public/              # Frontend tĩnh
+│   ├── server.js           # HTTP: static + API + SSE + migration khi boot
+│   ├── db.js               # SQLite schema & truy vấn
+│   ├── seed.js             # Seed + ensureYear2020, ensureAsia, ensureAiRevenue…
+│   ├── seed-data.js        # Dữ liệu gốc US + import vùng
+│   ├── asia-companies.js   # Công ty CN/KR/JP/TW + COUNTRIES
+│   ├── europe-companies.js # Công ty EU
+│   ├── ai-revenue.js       # Doanh thu / ARR chỉ mảng AI
+│   └── market.js           # Mô phỏng giá (mean-reversion)
+├── public/
 │   ├── index.html
 │   ├── css/styles.css
-│   └── js/app.js        # Nạp dữ liệu qua API + lắng nghe SSE
-├── data/                # File SQLite (tự tạo, đã .gitignore)
+│   └── js/app.js           # UI, lọc quốc gia, charts động
+├── data/                   # dashboard.db (gitignore)
 ├── package.json
 ├── Dockerfile
 ├── docker-compose.yml
@@ -32,80 +46,95 @@ ai-ecosystem-dashboard/
 
 ## Yêu cầu
 
-- **Node.js ≥ 22.5** (cần module `node:sqlite`). Kiểm tra: `node --version`.
-- Hoặc **Docker** (không cần cài Node).
-- Cần Internet để tải **Chart.js** (qua CDN) khi mở trang.
+- **Node.js ≥ 22.5** (`node:sqlite`). Kiểm tra: `node --version`.
+- Hoặc **Docker**.
+- Internet cho **Chart.js** (CDN) và font Inter.
 
 ## Cách chạy
 
-### Cách 1: Node.js trực tiếp (không cần cài package)
+### Node.js (khuyến nghị)
 
 ```bash
 node src/server.js
-# rồi mở http://localhost:5500
+# Mở http://localhost:5500 — hard refresh nếu vừa sửa JS/CSS
 ```
 
-Lần chạy đầu sẽ tự tạo và gieo dữ liệu vào `data/dashboard.db`.
-
-Nếu có `npm` trên PATH, có thể dùng:
+Lần đầu tạo `data/dashboard.db` và gieo dữ liệu. Mỗi lần khởi động server chạy migration nhẹ (bổ sung công ty mới, đồng bộ `country`, doanh thu AI) **không ghi đè** giá real-time đang chạy.
 
 ```bash
-npm start          # chạy server
-npm run dev        # chạy với --watch (tự reload khi sửa file)
-npm run seed       # gieo lại dữ liệu từ đầu (--force)
+npm start          # node src/server.js
+npm run dev        # --watch
+npm run seed       # gieo lại từ đầu (--force)
 ```
 
-### Cách 2: Docker
+### Docker
 
 ```bash
 docker compose up --build
-# rồi mở http://localhost:5500
-```
-
-Hoặc dùng Docker thuần:
-
-```bash
-docker build -t ai-ecosystem-dashboard .
-docker run -p 5500:5500 -v dashboard-data:/app/data ai-ecosystem-dashboard
+# http://localhost:5500
 ```
 
 ## Biến môi trường
 
-| Biến      | Mặc định                | Ý nghĩa |
-|-----------|-------------------------|---------|
-| `PORT`    | `5500`                  | Cổng HTTP |
-| `HOST`    | `0.0.0.0`               | Địa chỉ lắng nghe |
-| `DB_PATH` | `./data/dashboard.db`   | Đường dẫn file SQLite |
-| `TICK_MS` | `5000`                  | Chu kỳ cập nhật giá real-time (ms) |
+| Biến      | Mặc định              | Ý nghĩa |
+|-----------|------------------------|---------|
+| `PORT`    | `5500`                 | Cổng HTTP |
+| `HOST`    | `0.0.0.0`              | Địa chỉ lắng nghe |
+| `DB_PATH` | `./data/dashboard.db`  | File SQLite |
+| `TICK_MS` | `5000`                 | Chu kỳ SSE tick (ms) |
 
 ## REST API
 
-| Endpoint        | Mô tả |
-|-----------------|-------|
-| `GET /api/state`  | Toàn bộ dữ liệu dashboard (tiers, companies, models, products, biểu đồ…) |
-| `GET /api/stream` | Luồng SSE phát sự kiện `tick` mỗi khi giá được cập nhật |
-| `GET /api/health` | Kiểm tra tình trạng máy chủ |
+| Endpoint          | Mô tả |
+|-------------------|--------|
+| `GET /api/state`  | Toàn bộ state: tiers, companies, private, models, products, benchmarks, `meta.countries`, biểu đồ… |
+| `GET /api/stream` | SSE: `hello` + `tick` (giá/vốn hóa cập nhật) |
+| `GET /api/health` | Health check |
 
-## Các tab chính
+## Các tab
 
 | Tab | Nội dung |
 |-----|----------|
-| 🗂️ Dạng Tầng | Công ty AI niêm yết, chia 6 tầng (Silicon → Edge). Click để xem modal chi tiết. Giá cập nhật real-time. |
-| 📈 Tăng trưởng giá % | Xếp hạng tăng trưởng giá cổ phiếu theo thời gian thực. |
-| 💰 Vốn hóa 2026 | Xếp hạng theo vốn hóa thị trường (cập nhật real-time). |
-| 🦄 Chưa niêm yết | Công ty AI tư nhân (unicorn), chia 6 tầng theo lĩnh vực. |
-| 🏆 Top Model | Xếp hạng model AI theo 6 lĩnh vực (LLM, coding, ảnh, video, nhạc, giọng nói). |
-| 🚀 Top Ứng dụng | Xếp hạng sản phẩm/ứng dụng AI theo 8 lĩnh vực. |
-| 🧪 Benchmark | Đánh giá hiệu suất model trên 6 benchmark chính (AA Index, SWE-bench Pro, Terminal-Bench, GPQA, AIME, HLE) + biểu đồ **tiến hóa theo thời gian** và mức cải tiến so với phiên bản đời trước. |
+| 🗂️ Dạng Tầng | Lưới công ty niêm yết theo 6 tầng · click → modal (vốn hóa, giá, DT AI, báo cáo KD) |
+| 📈 Vốn hóa & Tăng trưởng | Hai bảng: % tăng trưởng giá & vốn hóa (sắp xếp, lọc tầng/quốc gia) |
+| 💵 Doanh thu AI | Doanh thu FY2025 (mảng AI) + ARR unicorn |
+| 🦄 Chưa niêm yết | Unicorn / lab tư nhân (DeepSeek, Huawei, ByteDance, Mistral…) |
+| 🏆 Top Model | LLM, code, ảnh, video, nhạc, voice |
+| 🚀 Top Ứng dụng | Chat, search, code, design, video, audio, enterprise… |
+| 🧪 Benchmark | AA Index, SWE-bench, Terminal-Bench, GPQA, AIME, HLE + timeline |
 
-Badge **LIVE** ở đầu trang báo trạng thái kết nối real-time; thẻ giá nhấp nháy xanh (tăng) / đỏ (giảm) mỗi nhịp cập nhật.
+**Thanh lọc:** tầng lĩnh vực · quốc gia (🌐 🇺🇸 🇪🇺 🇨🇳 🇰🇷 🇯🇵 🇹🇼) · sắp xếp (tăng trưởng / vốn hóa / doanh thu AI).
 
-## Hướng dẫn phát triển tiếp
+**Real-time:** badge LIVE + nhấp nháy giá trên tab Dạng Tầng / Vốn hóa khi có tick SSE.
 
-- Dữ liệu khởi tạo nằm trong `src/seed-data.js`. Sửa file này rồi chạy lại với gieo `--force` (`npm run seed` hoặc xóa `data/dashboard.db`) để cập nhật DB.
-- Sau khi đã có DB, nguồn dữ liệu chính thức là SQLite — có thể viết thêm API ghi (POST/PUT) để chỉnh sửa trực tiếp.
-- Logic mô phỏng cập nhật giá nằm trong `src/market.js` (điều chỉnh biên độ `volatility` và `TICK_MS`).
-- Logic hiển thị nằm trong `public/js/app.js`.
+## Lọc quốc gia & dữ liệu vùng
+
+- `meta.countries` trong API: ALL, US, EU, CN, KR, JP, TW.
+- Công ty có cột `country` trong DB; seed từ `asia-companies.js`, `europe-companies.js`, mặc định US/TW (TSMC).
+- Doanh thu niêm yết / ARR unicorn: map trong `src/ai-revenue.js` (chỉ phần AI).
+
+## Phát triển tiếp
+
+| Việc cần làm | File gợi ý |
+|--------------|------------|
+| Thêm/sửa công ty niêm yết | `asia-companies.js`, `europe-companies.js`, `seed-data.js` |
+| Sửa doanh thu AI | `ai-revenue.js` → restart server (`ensureAiRevenue`) |
+| Thêm model / app | `seed-data.js` → `ensureCatalogExtras()` hoặc `npm run seed -- --force` |
+| Điều chỉnh mô phỏng giá | `market.js`, `TICK_MS` |
+| UI / biểu đồ | `public/js/app.js`, `public/css/styles.css` |
+
+Sau khi DB đã tồn tại, chỉnh `seed-data.js` **không** tự áp vào DB — cần migration mới trong `seed.js` hoặc seed `--force`.
 
 ## Nguồn dữ liệu
-Tổng hợp 6/2026 từ: Artificial Analysis, LMArena, SWE-bench Pro, BenchLM, Similarweb, Appfigures, JetBrains/Presenc, DataReportal và các báo cáo công khai. Số liệu mang tính tham khảo. Biến động giá real-time là **mô phỏng** phục vụ minh họa.
+
+Tổng hợp tham khảo 6/2026: Artificial Analysis, LMArena, SWE-bench, báo cáo công khai, vốn hóa/ARR ước tính. **Giá real-time là mô phỏng** (không phải feed thị trường thật). Doanh thu AI là **ước tính tách mảng AI**, không phải báo cáo tài chính đầy đủ.
+
+## Git / SSH (tùy chọn)
+
+Remote có thể dùng host alias SSH, ví dụ:
+
+```text
+git@github.com-ducltdev24:ducltdev24/ai-ecosystem-dashboard.git
+```
+
+(khớp `Host github.com-ducltdev24` trong `~/.ssh/config`).

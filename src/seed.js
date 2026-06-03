@@ -209,6 +209,38 @@ export function ensureAiRevenue() {
     }
 }
 
+/** Bổ sung model/ứng dụng mới (Doubao, Pangu…) nếu DB đã seed trước đó. */
+export function ensureCatalogExtras() {
+    const db = getDb();
+    const extras = [
+        { cat: "llm", rank: 11, name: "Pangu 5.0", org: "Huawei", flag: "🇨🇳", metric: "BenchLM 80", open: 0, note: "LLM doanh nghiệp & cloud; huấn luyện trên Ascend." },
+        { cat: "chat", rank: 8, name: "Doubao", org: "ByteDance", flag: "🇨🇳", metric: "~120M MAU", note: "Trợ lý Doubao/TikTok; tăng nhanh tại Trung Quốc." },
+        { cat: "chat", rank: 9, name: "ERNIE Bot", org: "Baidu", flag: "🇨🇳", metric: "~80M MAU", note: "Ứng dụng Ernie; tích hợp search Baidu." }
+    ];
+    const existsModel = db.prepare("SELECT id FROM models WHERE cat = ? AND name = ?");
+    const insModel = db.prepare(
+        "INSERT INTO models(cat, rank, name, org, flag, metric, open, note) VALUES(?,?,?,?,?,?,?,?)"
+    );
+    const existsProd = db.prepare("SELECT id FROM products WHERE cat = ? AND name = ?");
+    const insProd = db.prepare(
+        "INSERT INTO products(cat, rank, name, org, flag, metric, note) VALUES(?,?,?,?,?,?,?)"
+    );
+    let modelsAdded = 0;
+    let productsAdded = 0;
+    for (const row of extras) {
+        if (row.open != null) {
+            if (existsModel.get(row.cat, row.name)) continue;
+            insModel.run(row.cat, row.rank, row.name, row.org, row.flag, row.metric, row.open, row.note);
+            modelsAdded++;
+        } else {
+            if (existsProd.get(row.cat, row.name)) continue;
+            insProd.run(row.cat, row.rank, row.name, row.org, row.flag, row.metric, row.note);
+            productsAdded++;
+        }
+    }
+    return { modelsAdded, productsAdded };
+}
+
 /**
  * Gieo dữ liệu vào SQLite. Mặc định chỉ gieo khi DB trống.
  * @param {{ force?: boolean }} opts force=true sẽ xóa và gieo lại từ đầu.

@@ -75,6 +75,22 @@ docker compose up --build
 # http://localhost:5500
 ```
 
+### Tên miền + HTTPS (Caddy)
+
+`docker compose` đã kèm service **Caddy** (reverse proxy, tự cấp chứng chỉ Let's Encrypt). Để chạy với tên miền:
+
+1. Trỏ bản ghi **A** của tên miền về IP server.
+2. Mở cổng 80/443 (vd GCP: `gcloud compute firewall-rules create allow-web --allow tcp:80,tcp:443 --source-ranges 0.0.0.0/0`).
+3. Đặt domain rồi khởi động:
+
+```bash
+echo "SITE_ADDRESS=ten-mien-cua-ban.duckdns.org" > .env
+docker compose up -d --build
+# https://ten-mien-cua-ban.duckdns.org  (Caddy tự lấy SSL)
+```
+
+Vẫn truy cập trực tiếp được qua `http://IP:5500`. Để chỉ test bằng IP, đặt `SITE_ADDRESS=:80`.
+
 ## Biến môi trường
 
 | Biến      | Mặc định              | Ý nghĩa |

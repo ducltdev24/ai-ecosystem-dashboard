@@ -1,0 +1,12 @@
+# Caddy reverse proxy + HTTPS tự động (Let's Encrypt).
+# Domain lấy từ biến môi trường SITE_ADDRESS (đặt trong docker-compose / .env).
+# - Nếu là tên miền (vd lethuanduc.duckdns.org): Caddy tự xin chứng chỉ TLS.
+# - Nếu là ":80": chỉ phục vụ HTTP (không cấp chứng chỉ) — dùng để test bằng IP.
+
+{$SITE_ADDRESS:lethuanduc.duckdns.org} {
+	encode zstd gzip
+	reverse_proxy dashboard:5500 {
+		# Đẩy ngay dữ liệu SSE (/api/stream) không đệm.
+		flush_interval -1
+	}
+}

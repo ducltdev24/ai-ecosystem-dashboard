@@ -3,6 +3,7 @@ services:
     build: .
     image: ai-ecosystem-dashboard:latest
     container_name: ai-ecosystem-dashboard
+    # Vẫn mở 5500 ra ngoài để truy cập trực tiếp / fallback (http://IP:5500).
     ports:
       - "5500:5500"
     environment:
@@ -15,5 +16,24 @@ services:
       - dashboard-data:/app/data
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: ai-ecosystem-caddy
+    depends_on:
+      - dashboard
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Đổi domain tại đây (hoặc đặt SITE_ADDRESS trong file .env). Để ":80" nếu chỉ test bằng IP.
+      SITE_ADDRESS: ${SITE_ADDRESS:-lethuanduc.duckdns.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
 volumes:
   dashboard-data:
+  caddy-data:
+  caddy-config:

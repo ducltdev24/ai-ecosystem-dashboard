@@ -140,7 +140,7 @@ export function ensureAsiaAndCountry() {
     ensureColumn(db, "companies", "country", "US");
     ensureColumn(db, "private_companies", "country", "US");
 
-    const updCo = db.prepare("UPDATE companies SET country = ? WHERE tk = ?");
+    const updCo = db.prepare("UPDATE companies SET country = ?, tier = ?, name = ?, note = ? WHERE tk = ?");
     const insCo = db.prepare(
         "INSERT OR IGNORE INTO companies(tk, tier, name, note, cap_json, price_json, pe, revenue2025, ceo, business_json, country) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
     );
@@ -155,7 +155,7 @@ export function ensureAsiaAndCountry() {
                 c.business ? JSON.stringify(c.business) : null, c.country || "US"
             );
             if (res.changes) listedAdded++;
-            else updCo.run(c.country || "US", c.tk);
+            else updCo.run(c.country || "US", c.tier, c.name, c.note, c.tk);
         }
 
         const updPrivCountry = db.prepare("UPDATE private_companies SET country = ? WHERE name = ?");

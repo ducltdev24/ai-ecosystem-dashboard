@@ -36,6 +36,7 @@ export const LISTED_AI_REVENUE_2025 = {
     TSLA: "$2.5B",
     "981": "$4.5B",
     "688256": "$0.9B",
+    CXMT: "$5.5B",
     BABA: "$18B",
     BIDU: "$6B",
     "0700": "$12B",

@@ -7,6 +7,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="./css/styles.css">
+    <script>
+        // Áp dụng theme sớm để tránh nhấp nháy khi tải trang.
+        (function () {
+            try {
+                var t = localStorage.getItem("theme") || "dark";
+                document.documentElement.setAttribute("data-theme", t);
+            } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); }
+        })();
+    </script>
 </head>
 <body>
 <div class="container">
@@ -16,6 +25,7 @@
         <div class="live-bar">
             <span class="live-badge off" id="liveBadge"><span class="live-dot"></span><span id="liveText">Đang kết nối…</span></span>
             <span id="lastUpdated"></span>
+            <button class="theme-toggle" id="themeToggle" title="Chuyển giao diện sáng/tối"><span id="themeIcon">🌙</span><span id="themeLabel">Tối</span></button>
         </div>
     </div>
     <div class="stats-row" id="statsContainer"></div>

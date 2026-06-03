@@ -87,7 +87,7 @@ function openModal(company) {
             <div class="chart-container"><div class="chart-header"><h4>📈 Vốn hóa thị trường (tỷ USD)</h4><button id="capScaleBtn" class="scale-toggle" onclick="toggleCapScale()">Linear</button></div><div class="modal-chart"><canvas id="modalCapChart"></canvas></div></div>
             <div class="chart-container"><div class="chart-header"><h4>💹 Giá cổ phiếu (USD)</h4><button id="priceScaleBtn" class="scale-toggle" onclick="togglePriceScale()">Linear</button></div><div class="modal-chart"><canvas id="modalPriceChart"></canvas></div></div>
         </div>
-        ${peers.length ? `<div><div style="font-size:0.7rem; color:#94a3b8;">🔗 Cùng tầng (click để xem):</div><div class="peer-list" id="peerList"></div></div>` : ""}
+        ${peers.length ? `<div><div style="font-size:0.7rem; color:var(--text-muted);">🔗 Cùng tầng (click để xem):</div><div class="peer-list" id="peerList"></div></div>` : ""}
     `;
     renderModalCharts();
     updateToggleButtons();
@@ -131,13 +131,13 @@ function renderGrowthChart(filterTier) {
     let filtered = filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier);
     filtered = filtered.filter(c => calcGrowthPrice(c) !== null);
     filtered.sort((a, b) => (calcGrowthPrice(b) ?? -999) - (calcGrowthPrice(a) ?? -999));
-    let html = `<div style="background:#1e293b; border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">📈 Tăng trưởng giá cổ phiếu từ ${BASE_YEAR} → ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:#64748b;">*Click vào từng dòng để xem báo cáo chi tiết</div>`;
+    let html = `<div style="background:var(--surface); border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">📈 Tăng trưởng giá cổ phiếu từ ${BASE_YEAR} → ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:var(--text-dim);">*Click vào từng dòng để xem báo cáo chi tiết</div>`;
     for (const c of filtered.slice(0, 30)) {
         const g = calcGrowthPrice(c);
         const tierColor = getTierColor(c.tier);
-        html += `<div class="growth-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+        html += `<div class="growth-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='var(--surface-hover)'" onmouseout="this.style.background='transparent'">
             <div style="display:flex; justify-content:space-between; font-size:0.7rem;"><span><span style="color:${tierColor}; font-weight:600;">${c.tk}</span> ${c.name}</span><span style="color:${getGrowthColor(g)}">${g > 0 ? "+" : ""}${g}%</span></div>
-            <div style="background:#334155; border-radius:10px; height:22px; overflow:hidden;"><div style="width:${Math.min(100, Math.max(0, g / 15))}%; background:${getGrowthColor(g)}; height:100%;"></div></div>
+            <div style="background:var(--track); border-radius:10px; height:22px; overflow:hidden;"><div style="width:${Math.min(100, Math.max(0, g / 15))}%; background:${getGrowthColor(g)}; height:100%;"></div></div>
         </div>`;
     }
     html += `</div>`;
@@ -147,15 +147,15 @@ function renderGrowthChart(filterTier) {
 function renderCapChart(filterTier) {
     let filtered = filterTier === 0 ? companies : companies.filter(c => c.tier === filterTier);
     filtered.sort((a, b) => (b.cap[CUR] || 0) - (a.cap[CUR] || 0));
-    let html = `<div style="background:#1e293b; border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">💰 Vốn hóa thị trường ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:#64748b;">*Click vào từng công ty để xem báo cáo</div>`;
+    let html = `<div style="background:var(--surface); border-radius:20px; padding:20px;"><h3 style="margin-bottom:12px;">💰 Vốn hóa thị trường ${CUR}</h3><div style="margin-bottom:8px; font-size:0.65rem; color:var(--text-dim);">*Click vào từng công ty để xem báo cáo</div>`;
     const maxCap = filtered[0]?.cap[CUR] || 1;
     for (const c of filtered.slice(0, 25)) {
         const cap = c.cap[CUR] || 0;
         const widthPercent = (cap / maxCap) * 100;
         const tierColor = getTierColor(c.tier);
-        html += `<div class="cap-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+        html += `<div class="cap-row" data-tk="${c.tk}" style="margin-bottom:8px; cursor:pointer; padding:4px 0; border-radius:8px;" onmouseover="this.style.background='var(--surface-hover)'" onmouseout="this.style.background='transparent'">
             <div style="display:flex; justify-content:space-between; font-size:0.7rem;"><span><span style="color:${tierColor}; font-weight:700;">${c.tk}</span> ${c.name}</span><span style="font-weight:600;">${formatCap(cap)}</span></div>
-            <div style="background:#334155; border-radius:12px; height:26px; overflow:hidden;"><div style="width:${widthPercent}%; background:${tierColor}; height:100%;"></div></div>
+            <div style="background:var(--track); border-radius:12px; height:26px; overflow:hidden;"><div style="width:${widthPercent}%; background:${tierColor}; height:100%;"></div></div>
         </div>`;
     }
     html += `</div>`;
@@ -165,7 +165,7 @@ function renderCapChart(filterTier) {
 function renderPrivate() {
     const grand = privateCompanies.reduce((s, c) => s + (c.val || 0), 0);
     const maxVal = Math.max(...privateCompanies.map(c => c.val || 0));
-    let html = `<div style="font-size:0.7rem; color:#64748b; margin-bottom:14px; border-left:3px solid #ec4899; padding-left:8px;">🦄 ${privateCompanies.length} công ty AI chưa niêm yết · tổng định giá ≈ ${formatCap(grand)} · phân theo 6 tầng lĩnh vực (số liệu vòng gọi vốn gần nhất 6/2026)</div>`;
+    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #ec4899; padding-left:8px;">🦄 ${privateCompanies.length} công ty AI chưa niêm yết · tổng định giá ≈ ${formatCap(grand)} · phân theo 6 tầng lĩnh vực (số liệu vòng gọi vốn gần nhất 6/2026)</div>`;
     for (const tier of PRIVATE_TIERS) {
         const cos = privateCompanies.filter(c => c.ptier === tier.id).sort((a, b) => (b.val || 0) - (a.val || 0));
         if (!cos.length) continue;
@@ -177,7 +177,7 @@ function renderPrivate() {
                 <div class="company-ticker" style="color:${tier.color}">${c.name}</div>
                 <div class="company-name">${c.cat}</div>
                 <div class="company-price">${formatCap(c.val)}</div>
-                <div style="background:#0f172a; border-radius:8px; height:6px; overflow:hidden; margin:6px 0;"><div style="width:${barW}%; background:${tier.color}; height:100%;"></div></div>
+                <div style="background:var(--bg); border-radius:8px; height:6px; overflow:hidden; margin:6px 0;"><div style="width:${barW}%; background:${tier.color}; height:100%;"></div></div>
                 <div style="display:flex; flex-wrap:wrap; gap:4px; margin:4px 0;">
                     <span class="company-growth" style="background:${tier.color}20; color:${tier.color}">💵 ARR ${c.arr}</span>
                     <span class="company-growth" style="background:rgba(99,102,241,0.15); color:#a5b4fc">${c.status}</span>
@@ -192,7 +192,7 @@ function renderPrivate() {
 function renderModels() {
     const cn = modelsData.filter(m => m.flag === "🇨🇳").length;
     const op = modelsData.filter(m => m.open).length;
-    let html = `<div style="font-size:0.7rem; color:#64748b; margin-bottom:14px; border-left:3px solid #6366f1; padding-left:8px;">🏆 ${modelsData.length} model AI hàng đầu theo ${MODEL_CATEGORIES.length} lĩnh vực · ${cn} model Trung Quốc 🇨🇳 · ${op} mã nguồn mở (OPEN) · cập nhật 6/2026. Nguồn: Artificial Analysis, LMArena, SWE-bench Pro, BenchLM…</div>`;
+    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #6366f1; padding-left:8px;">🏆 ${modelsData.length} model AI hàng đầu theo ${MODEL_CATEGORIES.length} lĩnh vực · ${cn} model Trung Quốc 🇨🇳 · ${op} mã nguồn mở (OPEN) · cập nhật 6/2026. Nguồn: Artificial Analysis, LMArena, SWE-bench Pro, BenchLM…</div>`;
     for (const cat of MODEL_CATEGORIES) {
         const rows = modelsData.filter(m => m.cat === cat.id).sort((a, b) => a.rank - b.rank);
         if (!rows.length) continue;
@@ -200,11 +200,11 @@ function renderModels() {
         for (const m of rows) {
             const medal = m.rank === 1 ? "🥇" : m.rank === 2 ? "🥈" : m.rank === 3 ? "🥉" : `#${m.rank}`;
             const openBadge = m.open ? `<span style="font-size:0.5rem; background:#10b98120; color:#10b981; padding:1px 5px; border-radius:10px; vertical-align:middle;">OPEN</span>` : "";
-            html += `<div style="display:flex; align-items:center; gap:10px; background:#1e293b; border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
+            html += `<div style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
                 <div style="font-size:0.95rem; font-weight:800; min-width:32px; text-align:center; color:${cat.color}">${medal}</div>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:0.82rem;">${m.flag} ${m.name} ${openBadge}</div>
-                    <div style="font-size:0.64rem; color:#94a3b8; margin-top:2px;">${m.org} · ${m.note}</div>
+                    <div style="font-size:0.64rem; color:var(--text-muted); margin-top:2px;">${m.org} · ${m.note}</div>
                 </div>
                 <div style="font-size:0.62rem; font-weight:700; color:${cat.color}; background:${cat.color}1a; padding:4px 8px; border-radius:10px; white-space:nowrap; text-align:center;">${m.metric}</div>
             </div>`;
@@ -215,18 +215,18 @@ function renderModels() {
 }
 function renderProducts() {
     const cn = productsData.filter(m => m.flag === "🇨🇳").length;
-    let html = `<div style="font-size:0.7rem; color:#64748b; margin-bottom:14px; border-left:3px solid #f59e0b; padding-left:8px;">🚀 ${productsData.length} sản phẩm/ứng dụng AI hàng đầu theo ${PRODUCT_CATEGORIES.length} lĩnh vực · ${cn} sản phẩm Trung Quốc 🇨🇳 · cập nhật 6/2026. Nguồn: Similarweb, Appfigures, Presenc/JetBrains, DataReportal…</div>`;
+    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #f59e0b; padding-left:8px;">🚀 ${productsData.length} sản phẩm/ứng dụng AI hàng đầu theo ${PRODUCT_CATEGORIES.length} lĩnh vực · ${cn} sản phẩm Trung Quốc 🇨🇳 · cập nhật 6/2026. Nguồn: Similarweb, Appfigures, Presenc/JetBrains, DataReportal…</div>`;
     for (const cat of PRODUCT_CATEGORIES) {
         const rows = productsData.filter(m => m.cat === cat.id).sort((a, b) => a.rank - b.rank);
         if (!rows.length) continue;
         html += `<div class="tier-section"><div class="tier-header" style="border-bottom-color:${cat.color}"><span class="tier-title" style="color:${cat.color}">${cat.label}</span><span class="tier-desc">${rows.length} sản phẩm · ${cat.src}</span></div>`;
         for (const m of rows) {
             const medal = m.rank === 1 ? "🥇" : m.rank === 2 ? "🥈" : m.rank === 3 ? "🥉" : `#${m.rank}`;
-            html += `<div style="display:flex; align-items:center; gap:10px; background:#1e293b; border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
+            html += `<div style="display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:9px 12px; margin-bottom:7px; border-left:3px solid ${cat.color};">
                 <div style="font-size:0.95rem; font-weight:800; min-width:32px; text-align:center; color:${cat.color}">${medal}</div>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:0.82rem;">${m.flag} ${m.name}</div>
-                    <div style="font-size:0.64rem; color:#94a3b8; margin-top:2px;">${m.org} · ${m.note}</div>
+                    <div style="font-size:0.64rem; color:var(--text-muted); margin-top:2px;">${m.org} · ${m.note}</div>
                 </div>
                 <div style="font-size:0.62rem; font-weight:700; color:${cat.color}; background:${cat.color}1a; padding:4px 8px; border-radius:10px; white-space:nowrap; text-align:center;">${m.metric}</div>
             </div>`;
@@ -282,7 +282,7 @@ function initSecondaryCharts() {
 function renderBenchmarks() {
     if (benchTimelineChart) { benchTimelineChart.destroy(); benchTimelineChart = null; }
     const cn = new Set(benchmarkScores.filter(s => s.flag === "🇨🇳").map(s => s.model)).size;
-    let html = `<div style="font-size:0.7rem; color:#64748b; margin-bottom:14px; border-left:3px solid #6366f1; padding-left:8px;">🧪 Đánh giá hiệu suất ${BENCHMARKS.length} benchmark chính · điểm cao hơn = mạnh hơn · badge ▲ cho biết mức <b>cải tiến so với phiên bản đời trước</b>. Nguồn: Artificial Analysis, SWE-bench, GPQA, AIME, HLE… (số liệu tham khảo 6/2026).</div>`;
+    let html = `<div style="font-size:0.7rem; color:var(--text-dim); margin-bottom:14px; border-left:3px solid #6366f1; padding-left:8px;">🧪 Đánh giá hiệu suất ${BENCHMARKS.length} benchmark chính · điểm cao hơn = mạnh hơn · badge ▲ cho biết mức <b>cải tiến so với phiên bản đời trước</b>. Nguồn: Artificial Analysis, SWE-bench, GPQA, AIME, HLE… (số liệu tham khảo 6/2026).</div>`;
 
     // ----- Phần 1: Tiến hóa theo thời gian (cải tiến ra sao) -----
     if (BENCHMARK_TIMELINE && BENCHMARK_TIMELINE.series) {
@@ -379,10 +379,10 @@ function renderBenchmarks() {
                     responsive: true,
                     maintainAspectRatio: false,
                     interaction: { mode: "index", intersect: false },
-                    plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", font: { size: 11 }, boxWidth: 12 } } },
+                    plugins: { legend: { position: "bottom", labels: { color: "#94a3b8", font: { size: 11 }, boxWidth: 12 } } },
                     scales: {
-                        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "#1e293b" } },
-                        y: { title: { display: true, text: "AA Index", color: "#64748b" }, ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+                        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.18)" } },
+                        y: { title: { display: true, text: "AA Index", color: "#94a3b8" }, ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.18)" } }
                     }
                 }
             });
@@ -467,6 +467,31 @@ function connectStream() {
     es.onerror = () => setLive(false); // EventSource tự kết nối lại
 }
 
+// ----------------------------- Theme sáng/tối -----------------------------
+function applyThemeButton(theme) {
+    const icon = document.getElementById("themeIcon");
+    const label = document.getElementById("themeLabel");
+    if (icon) icon.textContent = theme === "light" ? "☀️" : "🌙";
+    if (label) label.textContent = theme === "light" ? "Sáng" : "Tối";
+}
+
+function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("theme", theme); } catch { /* ignore */ }
+    applyThemeButton(theme);
+}
+
+function initTheme() {
+    let theme = "dark";
+    try { theme = localStorage.getItem("theme") || "dark"; } catch { /* ignore */ }
+    setTheme(theme);
+    const btn = document.getElementById("themeToggle");
+    if (btn) btn.addEventListener("click", () => {
+        const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+        setTheme(current === "light" ? "dark" : "light");
+    });
+}
+
 // ----------------------------- Bootstrap -----------------------------
 function bindEvents() {
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => { document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentTab = btn.getAttribute("data-tab"); refreshMain(); }));
@@ -499,6 +524,7 @@ async function loadState() {
 }
 
 async function init() {
+    initTheme();
     bindEvents();
     try {
         await loadState();
